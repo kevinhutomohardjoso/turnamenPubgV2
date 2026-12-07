@@ -59,14 +59,16 @@
             }
             return data;
           })
-          .then((data) => {
-            if (typeof successHandler === 'function') successHandler(data);
-          })
-          .catch((err) => {
-            if (typeof failureHandler === 'function') {
-              failureHandler(err instanceof Error ? err.message : String(err));
+          .then(
+            (data) => {
+              if (typeof successHandler === 'function') successHandler(data);
+            },
+            (err) => {
+              if (typeof failureHandler === 'function') {
+                failureHandler(err instanceof Error ? err.message : String(err));
+              }
             }
-          });
+          );
       };
     });
 
@@ -201,12 +203,7 @@
     }, 20000);
   }
 
-  window.bootPortalApp = bootPortalApp;
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bootPortalApp);
-  } else {
-    bootPortalApp();
-  }
+  // bootPortalApp() dipanggil di bagian paling bawah file setelah seluruh let/const terinisialisasi.
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) loadDashboardData(true);
@@ -6676,3 +6673,9 @@
       }, 550);
     }, { passive: true });
   })();
+  window.bootPortalApp = bootPortalApp;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootPortalApp);
+  } else {
+    bootPortalApp();
+  }
