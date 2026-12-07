@@ -381,6 +381,7 @@
 
   function updateAccessModeUI() {
     const isAdmin = isAdminSession();
+    document.body.setAttribute('data-access-mode', isAdmin ? 'admin' : 'guest');
     const badge = document.getElementById('topAccessBadge');
     const sideUser = document.getElementById('sidebarUserStatus');
     const sideRole = document.getElementById('sidebarRoleDetail');
@@ -388,11 +389,20 @@
     const adminStatusTitle = document.getElementById('adminPanelStatusTitle');
     const adminStatusDesc = document.getElementById('adminPanelStatusDesc');
     const btnAdminPanelAction = document.getElementById('btnAdminPanelAction');
+    const viewerFooter = document.getElementById('sidebarViewerFooter');
+    const topSwitchBtn = document.querySelector('.btn-sidebar-switch');
 
     // Sinkronkan seluruh tombol khusus admin (termasuk Input Pelanggaran, Tambah Match, Ubah Nama Tim, dll.)
     document.querySelectorAll('.admin-only-btn').forEach(el => {
       el.style.display = isAdmin ? '' : 'none';
     });
+    if (viewerFooter) {
+      viewerFooter.style.display = isAdmin ? 'none' : 'block';
+    }
+    if (topSwitchBtn) {
+      topSwitchBtn.innerText = isAdmin ? 'Keluar / Logout' : 'Masuk Admin';
+      topSwitchBtn.title = isAdmin ? 'Keluar dari sesi Admin' : 'Masuk sebagai Admin';
+    }
 
     if (isAdmin) {
       if (badge) { badge.className = 'access-pill admin'; badge.innerHTML = '<svg class="ph-icon" viewBox="0 0 256 256"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.09,101.44,30.74,25.06,47.16,30,48.24,30.33a8,8,0,0,0,3.34,0c1.08-.33,17.5-5.27,48.24-30.33C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40ZM178.34,106.34l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L116.69,144.69l50.34-50.35a8,8,0,0,1,11.31,11.32Z"/></svg> Mode Admin (Akses Penuh)'; }
@@ -3499,8 +3509,8 @@
   }
 
   function closeModal(id) {
-    if (id === 'welcomeGateModal' && appState.accessMode !== 'admin') {
-      // Login wajib dan tidak dapat di-skip / ditutup
+    if (id === 'welcomeGateModal' && appState.accessMode !== 'admin' && appState.accessMode !== 'guest') {
+      // Pilihan mode akses (Admin atau Viewer/Tamu) wajib dipilih dan tidak dapat di-skip
       return;
     }
     const m = document.getElementById(id);
