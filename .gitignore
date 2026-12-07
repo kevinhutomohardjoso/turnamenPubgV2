@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js
+.next/
+out/
+
+# Production & debug
+build/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local environment variables (JANGAN PERNAH commit file .env ke GitHub!)
+.env
+.env*.local
+
+# Local fallback database (hanya dipakai jika Google Sheets belum dikonfigurasi)
+.data/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
