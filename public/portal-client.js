@@ -109,6 +109,8 @@
     pendingExportAction: null
   };
 
+  const VIEWER_ALLOWED_PAGES = ['dashboard', 'calendar', 'matches', 'teams', 'contact'];
+
   function isAdminSession() {
     return appState.accessMode === 'admin';
   }
@@ -392,10 +394,16 @@
     const viewerFooter = document.getElementById('sidebarViewerFooter');
     const topSwitchBtn = document.querySelector('.btn-sidebar-switch');
 
-    // Sinkronkan seluruh tombol khusus admin (termasuk Input Pelanggaran, Tambah Match, Ubah Nama Tim, dll.)
+    // Sinkronkan seluruh tombol & menu khusus admin (termasuk Input Pelanggaran, Tambah Match, Ubah Nama Tim, dll.)
     document.querySelectorAll('.admin-only-btn').forEach(el => {
       el.style.display = isAdmin ? '' : 'none';
     });
+    document.querySelectorAll('.admin-only-nav, .viewer-hide').forEach(el => {
+      el.style.display = isAdmin ? '' : 'none';
+    });
+    if (!isAdmin && appState.activeTab && !VIEWER_ALLOWED_PAGES.includes(appState.activeTab) && typeof executePageTransition === 'function') {
+      executePageTransition('dashboard');
+    }
     if (viewerFooter) {
       viewerFooter.style.display = isAdmin ? 'none' : 'block';
     }
@@ -788,6 +796,15 @@
 
     const validPages = ['dashboard', 'calendar', 'leaderboard', 'myteam', 'matches', 'teams', 'contact', 'admin'];
     if (!validPages.includes(pageId)) pageId = 'dashboard';
+
+    // Proteksi Route Mode Viewer/Tamu: hanya izinkan 5 menu publik
+    if (!isAdminSession() && !VIEWER_ALLOWED_PAGES.includes(pageId)) {
+      if (appState.accessMode === 'guest') {
+        showToast('Menu tersebut hanya tersedia untuk Admin.', false);
+      }
+      pageId = 'dashboard';
+      pushHistory = true;
+    }
 
     // Jika sudah di halaman yang sama dan sedang tidak transisi, cukup scroll ke atas
     if (appState.activeTab === pageId && !appState.isNavigating) {

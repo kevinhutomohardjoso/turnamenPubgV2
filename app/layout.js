@@ -13,6 +13,11 @@ export const metadata = {
   title: 'Rekap Turnamen PUBG Mobile - Dashboard & Monitoring',
   description:
     'Portal Rekap & Monitoring Turnamen Resmi PUBG Mobile (VINNART x JBR Squad) dengan sinkronisasi Google Sheets API.',
+  icons: {
+    icon: [{ url: '/logo.png', type: 'image/png' }],
+    shortcut: ['/logo.png'],
+    apple: ['/logo.png'],
+  },
 };
 
 export const viewport = {

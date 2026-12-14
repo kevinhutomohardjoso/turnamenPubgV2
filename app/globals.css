@@ -3928,6 +3928,19 @@
     transform: none;
   }
 
+  /* ==========================================================================
+     MODE VIEWER / TAMU (GUEST READ-ONLY ACCESS)
+     ========================================================================== */
+  body[data-access-mode="guest"] .admin-only-btn,
+  body[data-access-mode="guest"] .admin-only-nav,
+  body[data-access-mode="guest"] .viewer-hide {
+    display: none !important;
+  }
+
+  body[data-access-mode="admin"] .sidebar-viewer-footer {
+    display: none !important;
+  }
+
   .sidebar-viewer-footer {
     margin-top: auto;
     padding: 10px 14px 4px 14px;
