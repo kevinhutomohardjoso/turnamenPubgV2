@@ -21,9 +21,9 @@ export const metadata = {
   description:
     'Pantau klasemen tim, riwayat ronde (WWCD), matrix kalender, dan daftar roster resmi turnamen secara real-time.',
   icons: {
-    icon: [{ url: '/logo.png', type: 'image/png' }],
-    shortcut: ['/logo.png'],
-    apple: ['/logo.png'],
+    icon: [{ url: '/logo-v2.png', type: 'image/png', sizes: '512x512' }],
+    shortcut: ['/logo-v2.png'],
+    apple: [{ url: '/logo-v2.png', sizes: '512x512' }],
   },
   openGraph: {
     title: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
@@ -35,7 +35,9 @@ export const metadata = {
     type: 'website',
     images: [
       {
-        url: '/og-preview.png',
+        url: '/og-card-v2.png',
+        secureUrl: `${siteUrl}/og-card-v2.png`,
+        type: 'image/png',
         width: 1200,
         height: 630,
         alt: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
@@ -47,7 +49,7 @@ export const metadata = {
     title: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
     description:
       'Pantau klasemen tim, riwayat ronde (WWCD), matrix kalender, dan daftar roster resmi turnamen secara real-time.',
-    images: ['/og-preview.png'],
+    images: ['/og-card-v2.png'],
   },
 };
 
