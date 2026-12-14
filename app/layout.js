@@ -9,14 +9,45 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'https://turnamen-pubg-v2.vercel.app');
+
 export const metadata = {
-  title: 'Rekap Turnamen PUBG Mobile - Dashboard & Monitoring',
+  metadataBase: new URL(siteUrl),
+  title: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
   description:
-    'Portal Rekap & Monitoring Turnamen Resmi PUBG Mobile (VINNART x JBR Squad) dengan sinkronisasi Google Sheets API.',
+    'Pantau klasemen tim, riwayat ronde (WWCD), matrix kalender, dan daftar roster resmi turnamen secara real-time.',
   icons: {
     icon: [{ url: '/logo.png', type: 'image/png' }],
     shortcut: ['/logo.png'],
     apple: ['/logo.png'],
+  },
+  openGraph: {
+    title: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
+    description:
+      'Pantau klasemen tim, riwayat ronde (WWCD), matrix kalender, dan daftar roster resmi turnamen secara real-time.',
+    url: '/',
+    siteName: 'VINNART x JBR Squad',
+    locale: 'id_ID',
+    type: 'website',
+    images: [
+      {
+        url: '/og-preview.png',
+        width: 1200,
+        height: 630,
+        alt: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Rekap Turnamen PUBG Mobile — VINNART x JBR Squad',
+    description:
+      'Pantau klasemen tim, riwayat ronde (WWCD), matrix kalender, dan daftar roster resmi turnamen secara real-time.',
+    images: ['/og-preview.png'],
   },
 };
 
