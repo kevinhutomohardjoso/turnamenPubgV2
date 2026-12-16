@@ -91,6 +91,8 @@ async function run() {
   assert.ok(dashRestored.teamPointsTrend && Array.isArray(dashRestored.teamPointsTrend.teams), 'teamPointsTrend harus tersedia');
   assert.equal(dashRestored.teamPointsTrend.matches.length, 1);
   assert.equal(dashRestored.teamPointsTrend.teams[0].cumulativePoints[0], 3);
+  assert.equal(dashRestored.teamPointsTrend.days.length, 1);
+  assert.equal(dashRestored.teamPointsTrend.teams[0].dailyPoints[0], 3);
   console.log('✅ Restore database menghapus data lama & mengganti penuh dengan backup baru OK');
 
   // 6. Verifikasi Grafik Tren & ActivityLogs (ACCESS, DONATION, CHANGE)

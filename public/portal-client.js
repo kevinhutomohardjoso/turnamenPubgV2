@@ -100,6 +100,7 @@
     activeChartMetric: 'all',
     playerChartInstance: null,
     dashboardChartMode: 'line',
+    dashboardTrendMode: 'daily',
     dashboardChartInstance: null,
     dashboardChartTeamFilter: 'ALL',
     activityLogFilter: 'ALL',
@@ -2264,6 +2265,17 @@
     showToast('Error koneksi Google Sheets: ' + err.toString(), false);
   }
 
+  function switchDashboardTrendMode(mode) {
+    appState.dashboardTrendMode = mode === 'cumulative' ? 'cumulative' : 'daily';
+    const btnDaily = document.getElementById('btnDashTrendDaily');
+    const btnCum = document.getElementById('btnDashTrendCumulative');
+    if (btnDaily) btnDaily.classList.toggle('active', appState.dashboardTrendMode === 'daily');
+    if (btnCum) btnCum.classList.toggle('active', appState.dashboardTrendMode === 'cumulative');
+    if (appState.data) {
+      renderDashboardTeamPointsChart(appState.data.leaderboard || [], appState.data.teamPointsTrend || null);
+    }
+  }
+
   function onDashboardChartTeamChange(teamName) {
     appState.dashboardChartTeamFilter = teamName || 'ALL';
     if (appState.data) {
@@ -2334,7 +2346,12 @@
     ];
 
     const ctx = canvas.getContext('2d');
-    const matchLabels = trendData.matches.map((m) => m.label);
+    const isDailyMode = (appState.dashboardTrendMode || 'daily') === 'daily';
+    const xLabels = isDailyMode
+      ? ((Array.isArray(trendData.days) && trendData.days.length > 0)
+          ? trendData.days.map((d) => d.label)
+          : trendData.matches.map((m) => m.date || m.label))
+      : trendData.matches.map((m) => m.label);
     const allTrendTeams = Array.isArray(trendData.teams) ? trendData.teams : [];
     const selectedTeam = appState.dashboardChartTeamFilter || 'ALL';
     const trendTeams = selectedTeam === 'ALL'
@@ -2343,9 +2360,12 @@
 
     const datasets = trendTeams.map((t, idx) => {
       const pal = palette[idx % palette.length];
+      const seriesData = isDailyMode
+        ? (Array.isArray(t.dailyPoints) ? t.dailyPoints : [])
+        : (Array.isArray(t.cumulativePoints) ? t.cumulativePoints : []);
       return {
         label: t.teamName,
-        data: t.cumulativePoints,
+        data: seriesData,
         borderColor: pal.line,
         backgroundColor: createChartAreaGradient(ctx, pal.top, pal.bottom),
         borderWidth: (selectedTeam !== 'ALL' || idx < 3) ? 2.6 : 2,
@@ -2366,7 +2386,7 @@
     appState.dashboardChartInstance = new Chart(canvas, {
       type: 'line',
       data: {
-        labels: matchLabels,
+        labels: xLabels,
         datasets,
       },
       options: {
@@ -2396,11 +2416,18 @@
             callbacks: {
               title: (items) => {
                 if (!items || !items.length) return '';
+                if (isDailyMode) {
+                  const d = trendData.days && trendData.days[items[0].dataIndex];
+                  return d ? `Tanggal ${d.date}` : items[0].label;
+                }
                 const m = trendData.matches[items[0].dataIndex];
                 return m ? `${m.label} • ${m.date || '-'}` : items[0].label;
               },
               label: (ctxItem) => {
                 const ds = ctxItem.dataset;
+                if (isDailyMode) {
+                  return ` ${ds.label}: +${ctxItem.parsed.y} Poin (hari ini)`;
+                }
                 const mPt = ds._matchPoints ? ds._matchPoints[ctxItem.dataIndex] : 0;
                 const sign = mPt > 0 ? `+${mPt}` : `${mPt}`;
                 return ` ${ds.label}: ${ctxItem.parsed.y} Poin (${sign})`;
