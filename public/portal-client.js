@@ -99,7 +99,7 @@
     activePlayerName: '',
     activeChartMetric: 'all',
     playerChartInstance: null,
-    dashboardChartMode: 'bar',
+    dashboardChartMode: 'line',
     dashboardChartInstance: null,
     activityLogFilter: 'ALL',
     calendarYear: 2026,
@@ -305,7 +305,11 @@
       try {
         if (!sessionStorage.getItem('vinnart_guest_access_logged')) {
           sessionStorage.setItem('vinnart_guest_access_logged', '1');
-          sendClientActivityLog('WEB_ACCESS', { mode: 'guest' });
+          sendClientActivityLog('WEB_ACCESS', {
+            mode: 'guest',
+            sessionId: getClientTabSessionId(),
+            deviceHint: getClientDeviceHint()
+          });
         }
       } catch (e) {}
     }
@@ -424,6 +428,7 @@
     }
 
     if (isAdmin) {
+      if (typeof startAdminNotifPolling === 'function') startAdminNotifPolling();
       if (badge) { badge.className = 'access-pill admin'; badge.innerHTML = '<svg class="ph-icon" viewBox="0 0 256 256"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.09,101.44,30.74,25.06,47.16,30,48.24,30.33a8,8,0,0,0,3.34,0c1.08-.33,17.5-5.27,48.24-30.33C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40ZM178.34,106.34l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L116.69,144.69l50.34-50.35a8,8,0,0,1,11.31,11.32Z"/></svg> Mode Admin (Akses Penuh)'; }
       if (sideUser) sideUser.innerText = appState.adminUser ? appState.adminUser.name : 'Kevin Hutomo Hardjoso';
       if (sideRole) sideRole.innerText = 'Akses Penuh (Bisa Tambah/Edit)';
@@ -432,6 +437,7 @@
       if (adminStatusDesc) adminStatusDesc.innerText = 'Anda memiliki hak akses penuh untuk mengelola hasil match, mengedit judul turnamen, dan mengubah roster tim.';
       if (btnAdminPanelAction) btnAdminPanelAction.innerText = 'Keluar ke Mode Tamu';
     } else {
+      if (typeof stopAdminNotifPolling === 'function') stopAdminNotifPolling();
       if (badge) { badge.className = 'access-pill guest'; badge.innerHTML = '<svg class="ph-icon" viewBox="0 0 256 256"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg> Mode Tamu (Hanya Lihat)'; }
       if (sideUser) sideUser.innerText = 'Tamu (Guest)';
       if (sideRole) sideRole.innerText = 'Akses Baca Saja';
@@ -493,6 +499,32 @@
     }
   }
 
+  function getClientTabSessionId() {
+    try {
+      let sid = sessionStorage.getItem('vinnart_tab_session_id');
+      if (!sid) {
+        sid = 'S' + Date.now() + Math.random().toString(36).slice(2, 6);
+        sessionStorage.setItem('vinnart_tab_session_id', sid);
+        sessionStorage.setItem('vinnart_tab_start_ms', String(Date.now()));
+      }
+      return sid;
+    } catch (e) {
+      return 'S' + Date.now();
+    }
+  }
+
+  function getClientDeviceHint() {
+    try {
+      const w = window.innerWidth || 1200;
+      const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (w <= 767) return 'HP';
+      if (w <= 1024 && touch) return 'Tablet';
+      return 'Laptop';
+    } catch (e) {
+      return 'Laptop';
+    }
+  }
+
   function sendClientActivityLog(eventType, payload) {
     try {
       if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.recordClientLog === 'function') {
@@ -504,6 +536,120 @@
     } catch (e) {}
   }
 
+  // Notifikasi Realtime Mode Admin (Polling 15 detik saat tab aktif)
+  let adminNotifPollTimer = null;
+  let adminNotifLatestLogs = [];
+
+  function startAdminNotifPolling() {
+    stopAdminNotifPolling();
+    pollAdminNotifications();
+    adminNotifPollTimer = setInterval(() => {
+      if (isAdminSession() && document.visibilityState === 'visible') {
+        pollAdminNotifications();
+      }
+    }, 15000);
+  }
+
+  function stopAdminNotifPolling() {
+    if (adminNotifPollTimer) {
+      clearInterval(adminNotifPollTimer);
+      adminNotifPollTimer = null;
+    }
+    const pop = document.getElementById('adminNotifPopover');
+    if (pop) pop.style.display = 'none';
+  }
+
+  function pollAdminNotifications() {
+    if (!isAdminSession() || !appState.adminToken) return;
+    if (typeof google === 'undefined' || !google.script || !google.script.run || typeof google.script.run.getActivityLogs !== 'function') return;
+    google.script.run
+      .withSuccessHandler((res) => {
+        if (!res || !res.success || !Array.isArray(res.logs)) return;
+        adminNotifLatestLogs = res.logs;
+        renderAdminNotifList(res.logs);
+        const latestId = res.logs.length > 0 ? res.logs[0].logId : '';
+        let lastSeen = '';
+        try { lastSeen = localStorage.getItem('pubg_admin_last_seen_log') || ''; } catch (e) {}
+        const dot = document.getElementById('adminNotifDot');
+        const pop = document.getElementById('adminNotifPopover');
+        const isPopOpen = pop && pop.style.display === 'block';
+        if (dot) {
+          dot.style.display = (latestId && latestId !== lastSeen && !isPopOpen) ? 'block' : 'none';
+        }
+      })
+      .withFailureHandler(() => {})
+      .getActivityLogs(appState.adminToken, 'ALL', 25);
+  }
+
+  function toggleAdminNotifPopover(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    const pop = document.getElementById('adminNotifPopover');
+    if (!pop) return;
+    const willOpen = pop.style.display !== 'block';
+    pop.style.display = willOpen ? 'block' : 'none';
+    if (willOpen) {
+      markAdminNotifsRead();
+      pollAdminNotifications();
+    }
+  }
+
+  function markAdminNotifsRead() {
+    const dot = document.getElementById('adminNotifDot');
+    if (dot) dot.style.display = 'none';
+    if (adminNotifLatestLogs.length > 0 && adminNotifLatestLogs[0].logId) {
+      try { localStorage.setItem('pubg_admin_last_seen_log', adminNotifLatestLogs[0].logId); } catch (e) {}
+    }
+  }
+
+  function openAllActivityLogsFromNotif() {
+    const pop = document.getElementById('adminNotifPopover');
+    if (pop) pop.style.display = 'none';
+    if (typeof redirectToPage === 'function') {
+      redirectToPage('admin');
+    }
+    setTimeout(() => {
+      switchAdminSubTab('logs');
+    }, 80);
+  }
+
+  function renderAdminNotifList(logs) {
+    const listEl = document.getElementById('adminNotifList');
+    if (!listEl) return;
+    if (!Array.isArray(logs) || logs.length === 0) {
+      listEl.innerHTML = '<div style="padding:20px; text-align:center; font-size:12px; color:var(--text-muted);">Belum ada notifikasi aktivitas.</div>';
+      return;
+    }
+    listEl.innerHTML = logs.slice(0, 15).map((l) => {
+      const catColor = l.category === 'ACCESS' ? '#38BDF8' : (l.category === 'DONATION' ? '#22C55E' : '#F59E0B');
+      const catTag = l.category === 'ACCESS' ? 'Akses' : (l.category === 'DONATION' ? 'Donasi' : 'Perubahan');
+      const devPart = (l.device && l.device !== '-') ? ` • ${escapeHtml(l.device)}` : '';
+      const durPart = (l.duration && l.duration !== '-') ? ` (${escapeHtml(l.duration)})` : '';
+      return `
+        <div style="padding: 9px 14px; border-bottom: 1px solid var(--border-color); display: flex; gap: 10px; align-items: flex-start;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: ${catColor}; margin-top: 5px; flex-shrink: 0;"></span>
+          <div style="min-width: 0; flex: 1;">
+            <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
+              <span style="font-size: 12px; font-weight: 700; color: var(--text-main);">${escapeHtml(l.action || '-')}</span>
+              <span style="font-size: 10px; font-weight: 700; color: ${catColor};">${catTag}</span>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35;">
+              <strong>${escapeHtml(l.actor || '-')}</strong> — ${escapeHtml(l.detail || '-')}${devPart}${durPart}
+            </div>
+            <div style="font-size: 10.5px; color: var(--text-muted); opacity: 0.8; margin-top: 2px;">${escapeHtml(l.time || '-')}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('adminNotifWrap');
+    const pop = document.getElementById('adminNotifPopover');
+    if (pop && pop.style.display === 'block' && wrap && !wrap.contains(e.target)) {
+      pop.style.display = 'none';
+    }
+  });
+
   function filterActivityLogs(category) {
     const cat = String(category || 'ALL').toUpperCase();
     appState.activityLogFilter = cat;
@@ -514,18 +660,22 @@
     loadActivityLogs();
   }
 
+  function applyActivityLogClientFilter() {
+    renderActivityLogsTable(appState.activityLogsCache || []);
+  }
+
   function loadActivityLogs() {
     if (!isAdminSession()) return;
     const tbody = document.getElementById('activityLogsTableBody');
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">Memuat log aktivitas...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">Memuat log aktivitas...</td></tr>';
     }
     if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.getActivityLogs === 'function') {
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
             if (tbody) {
-              tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#EF4444;">${escapeHtml(res ? res.message : 'Gagal memuat log.')}</td></tr>`;
+              tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#EF4444;">${escapeHtml(res ? res.message : 'Gagal memuat log.')}</td></tr>`;
             }
             return;
           }
@@ -538,11 +688,12 @@
           if (elAcc) elAcc.innerText = counts.access || 0;
           if (elDon) elDon.innerText = counts.donation || 0;
           if (elChg) elChg.innerText = counts.change || 0;
-          renderActivityLogsTable(res.logs || []);
+          appState.activityLogsCache = res.logs || [];
+          renderActivityLogsTable(appState.activityLogsCache);
         })
         .withFailureHandler((err) => {
           if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#EF4444;">Error: ${escapeHtml(err ? err.toString() : 'Gagal memuat log')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#EF4444;">Error: ${escapeHtml(err ? err.toString() : 'Gagal memuat log')}</td></tr>`;
           }
         })
         .getActivityLogs(appState.adminToken, appState.activityLogFilter || 'ALL', 150);
@@ -552,34 +703,85 @@
   function renderActivityLogsTable(logs) {
     const tbody = document.getElementById('activityLogsTableBody');
     if (!tbody) return;
-    if (!Array.isArray(logs) || logs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">Belum ada catatan aktivitas untuk filter ini.</td></tr>';
+    const searchEl = document.getElementById('activityLogSearchInput');
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    const list = (Array.isArray(logs) ? logs : []).filter((l) => {
+      if (!q) return true;
+      return (
+        String(l.actor || '').toLowerCase().includes(q) ||
+        String(l.action || '').toLowerCase().includes(q) ||
+        String(l.detail || '').toLowerCase().includes(q) ||
+        String(l.device || '').toLowerCase().includes(q)
+      );
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada catatan aktivitas yang cocok.</td></tr>';
       return;
     }
 
-    const badgeStyle = (cat) => {
-      if (cat === 'ACCESS') return 'background:rgba(56,189,248,0.14); color:#38BDF8; border:1px solid rgba(56,189,248,0.35);';
-      if (cat === 'DONATION') return 'background:rgba(34,197,94,0.14); color:#22C55E; border:1px solid rgba(34,197,94,0.35);';
-      return 'background:rgba(245,158,11,0.14); color:#F59E0B; border:1px solid rgba(245,158,11,0.35);';
-    };
-    const catLabel = (cat) => {
-      if (cat === 'ACCESS') return 'AKSES WEB';
-      if (cat === 'DONATION') return 'DONASI';
-      return 'PERUBAHAN';
+    const typeMeta = (cat) => {
+      if (cat === 'ACCESS') {
+        return {
+          label: 'Akses Web',
+          bg: 'rgba(56,189,248,0.14)',
+          color: '#38BDF8',
+          icon: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
+        };
+      }
+      if (cat === 'DONATION') {
+        return {
+          label: 'Donasi',
+          bg: 'rgba(34,197,94,0.14)',
+          color: '#22C55E',
+          icon: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>',
+        };
+      }
+      return {
+        label: 'Perubahan',
+        bg: 'rgba(245,158,11,0.14)',
+        color: '#F59E0B',
+        icon: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>',
+      };
     };
 
-    tbody.innerHTML = logs.map((l) => `
-      <tr>
-        <td style="white-space:nowrap; font-size:12px; color:var(--text-muted);">${escapeHtml(l.time || '-')}</td>
-        <td style="white-space:nowrap;">
-          <span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700; ${badgeStyle(l.category)}">${catLabel(l.category)}</span>
-        </td>
-        <td style="white-space:nowrap; font-weight:600;">${escapeHtml(l.actor || '-')}</td>
-        <td style="white-space:nowrap;">${escapeHtml(l.action || '-')}</td>
-        <td style="font-size:12.5px;">${escapeHtml(l.detail || '-')}</td>
-        <td style="font-size:11.5px; color:var(--text-muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(l.source || '-')}">${escapeHtml(l.source || '-')}</td>
-      </tr>
-    `).join('');
+    const avatarBg = (name) => {
+      const colors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#0EA5E9'];
+      const code = String(name || 'T').charCodeAt(0) || 0;
+      return colors[code % colors.length];
+    };
+
+    tbody.innerHTML = list.map((l) => {
+      const tm = typeMeta(l.category);
+      const actorName = String(l.actor || 'Tamu');
+      const initial = escapeHtml(actorName.charAt(0).toUpperCase());
+      const devText = escapeHtml(l.device && l.device !== '-' ? l.device : 'Web');
+      const durText = l.duration && l.duration !== '-' ? `<span style="display:inline-block; margin-left:6px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:rgba(148,163,184,0.14); color:var(--text-main);">${escapeHtml(l.duration)}</span>` : '';
+      return `
+        <tr>
+          <td style="white-space:nowrap;">
+            <div style="display:inline-flex; align-items:center; gap:7px;">
+              <span style="width:26px; height:26px; border-radius:50%; background:${tm.bg}; color:${tm.color}; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${tm.icon}</span>
+              <span style="font-size:12px; font-weight:700; color:var(--text-main);">${tm.label}</span>
+            </div>
+          </td>
+          <td>
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-main);">${escapeHtml(l.action || '-')}</div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${escapeHtml(l.detail || '-')}</div>
+          </td>
+          <td style="white-space:nowrap;">
+            <span style="font-size:12px; color:var(--text-main);">${devText}</span>${durText}
+          </td>
+          <td style="white-space:nowrap;">
+            <div style="display:inline-flex; align-items:center; gap:7px;">
+              <span style="width:22px; height:22px; border-radius:50%; background:${avatarBg(actorName)}; color:#FFFFFF; font-size:10.5px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${initial}</span>
+              <span style="font-size:12px; font-weight:600; color:var(--text-main);">${escapeHtml(actorName)}</span>
+            </div>
+          </td>
+          <td style="white-space:nowrap; text-align:right; font-size:11.5px; color:var(--text-muted);">${escapeHtml(l.time || '-')}</td>
+        </tr>
+      `;
+    }).join('');
   }
 
   function handleAdminPanelToggle() {
@@ -2018,18 +2220,7 @@
     showToast('Error koneksi Google Sheets: ' + err.toString(), false);
   }
 
-  function switchDashboardChartMode(mode) {
-    appState.dashboardChartMode = mode === 'line' ? 'line' : 'bar';
-    const btnBar = document.getElementById('btnDashChartBar');
-    const btnLine = document.getElementById('btnDashChartLine');
-    if (btnBar) btnBar.classList.toggle('active', appState.dashboardChartMode === 'bar');
-    if (btnLine) btnLine.classList.toggle('active', appState.dashboardChartMode === 'line');
-    if (appState.data) {
-      renderDashboardTeamPointsChart(appState.data.leaderboard || [], appState.data.teamPointsTrend || null, appState.dashboardChartMode);
-    }
-  }
-
-  function renderDashboardTeamPointsChart(leaderboard, trendData, mode) {
+  function renderDashboardTeamPointsChart(leaderboard, trendData) {
     const canvas = document.getElementById('dashboardTeamPointsChart');
     if (!canvas) return;
 
@@ -2038,137 +2229,63 @@
       appState.dashboardChartInstance = null;
     }
 
-    const chartMode = mode === 'line' ? 'line' : 'bar';
     const teamsList = Array.isArray(leaderboard) ? leaderboard : [];
+    const hasMatches = trendData && Array.isArray(trendData.matches) && trendData.matches.length > 0;
 
-    if (teamsList.length === 0 || (chartMode === 'line' && (!trendData || !trendData.matches || trendData.matches.length === 0))) {
+    if (teamsList.length === 0 || !hasMatches) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.font = '13px Plus Jakarta Sans, sans-serif';
       ctx.fillStyle = '#94A3B8';
       ctx.textAlign = 'center';
-      ctx.fillText(
-        chartMode === 'line'
-          ? 'Belum ada data match untuk menampilkan tren poin.'
-          : 'Belum ada data tim untuk ditampilkan pada grafik.',
-        canvas.width / 2,
-        145
-      );
+      ctx.fillText('Belum ada data match untuk menampilkan tren perolehan poin.', canvas.width / 2, 145);
       return;
     }
 
     const activeTheme = document.documentElement.getAttribute('data-theme') || appState.theme || 'amoled';
     const isLight = activeTheme === 'light';
-    const gridColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(142, 216, 248, 0.11)';
-    const tickColor = isLight ? '#475569' : '#94B8D4';
+    const gridColor = isLight ? 'rgba(15, 23, 42, 0.07)' : 'rgba(142, 216, 248, 0.09)';
+    const tickColor = isLight ? '#64748B' : '#94B8D4';
     const legendColor = isLight ? '#0F172A' : '#E2F1FF';
-    const tooltipBg = isLight ? 'rgba(15, 23, 42, 0.94)' : 'rgba(6, 14, 23, 0.96)';
+    const tooltipBg = isLight ? '#1E293B' : 'rgba(6, 14, 23, 0.96)';
     const pointStroke = isLight ? '#FFFFFF' : (activeTheme === 'dark' ? '#102B46' : '#060E17');
 
     if (typeof Chart === 'undefined') return;
 
-    if (chartMode === 'bar') {
-      const sorted = [...teamsList].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
-      const labels = sorted.map((t) => t.teamName);
-      const dataValues = sorted.map((t) => Number(t.totalPoints || 0));
-      const bgColors = sorted.map((_, idx) => {
-        if (idx === 0) return 'rgba(245, 158, 11, 0.85)';
-        if (idx === 1) return 'rgba(148, 163, 184, 0.85)';
-        if (idx === 2) return 'rgba(217, 119, 6, 0.85)';
-        return 'rgba(56, 189, 248, 0.78)';
-      });
-      const borderColors = sorted.map((_, idx) => {
-        if (idx === 0) return '#F59E0B';
-        if (idx === 1) return '#94A3B8';
-        if (idx === 2) return '#D97706';
-        return '#38BDF8';
-      });
-
-      appState.dashboardChartInstance = new Chart(canvas, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Total Poin',
-              data: dataValues,
-              backgroundColor: bgColors,
-              borderColor: borderColors,
-              borderWidth: 1.5,
-              borderRadius: 6,
-              maxBarThickness: 42,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 420, easing: 'easeOutQuart' },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: tooltipBg,
-              titleColor: '#F8FAFC',
-              bodyColor: '#E2E8F0',
-              padding: 10,
-              cornerRadius: 8,
-              callbacks: {
-                label: (ctx) => {
-                  const t = sorted[ctx.dataIndex];
-                  return ` Total: ${t.totalPoints} Poin • ${t.chickenCount || 0} WWCD • ${t.matchesPlayed || 0} Match`;
-                },
-              },
-            },
-          },
-          scales: {
-            x: {
-              grid: { display: false },
-              ticks: {
-                color: tickColor,
-                font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
-                maxRotation: 35,
-                minRotation: 0,
-              },
-            },
-            y: {
-              beginAtZero: true,
-              grid: { color: gridColor },
-              ticks: {
-                color: tickColor,
-                precision: 0,
-                font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
-              },
-            },
-          },
-        },
-      });
-      return;
-    }
-
-    // Mode Line: Tren Akumulasi Poin per Match
     const palette = [
-      '#F59E0B', '#38BDF8', '#FF6B2B', '#22C55E',
-      '#A78BFA', '#EC4899', '#14B8A6', '#EAB308',
-      '#60A5FA', '#F87171', '#34D399', '#C084FC',
+      { line: '#22C55E', top: 'rgba(34, 197, 94, 0.28)', bottom: 'rgba(34, 197, 94, 0.00)' },
+      { line: '#EF4444', top: 'rgba(239, 68, 68, 0.24)', bottom: 'rgba(239, 68, 68, 0.00)' },
+      { line: '#38BDF8', top: 'rgba(56, 189, 248, 0.24)', bottom: 'rgba(56, 189, 248, 0.00)' },
+      { line: '#F59E0B', top: 'rgba(245, 158, 11, 0.22)', bottom: 'rgba(245, 158, 11, 0.00)' },
+      { line: '#A78BFA', top: 'rgba(167, 139, 250, 0.22)', bottom: 'rgba(167, 139, 250, 0.00)' },
+      { line: '#EC4899', top: 'rgba(236, 72, 153, 0.20)', bottom: 'rgba(236, 72, 153, 0.00)' },
+      { line: '#14B8A6', top: 'rgba(20, 184, 166, 0.20)', bottom: 'rgba(20, 184, 166, 0.00)' },
+      { line: '#FB923C', top: 'rgba(251, 146, 60, 0.20)', bottom: 'rgba(251, 146, 60, 0.00)' },
+      { line: '#60A5FA', top: 'rgba(96, 165, 250, 0.18)', bottom: 'rgba(96, 165, 250, 0.00)' },
+      { line: '#34D399', top: 'rgba(52, 211, 153, 0.18)', bottom: 'rgba(52, 211, 153, 0.00)' },
     ];
-    const matchLabels = trendData.matches.map((m) => `${m.label} (${m.date || '-'})`);
+
+    const ctx = canvas.getContext('2d');
+    const matchLabels = trendData.matches.map((m) => m.label);
     const trendTeams = Array.isArray(trendData.teams) ? trendData.teams : [];
 
     const datasets = trendTeams.map((t, idx) => {
-      const color = palette[idx % palette.length];
+      const pal = palette[idx % palette.length];
       return {
         label: t.teamName,
         data: t.cumulativePoints,
-        borderColor: color,
-        backgroundColor: color,
-        borderWidth: idx < 3 ? 2.8 : 2,
-        tension: 0.3,
-        fill: false,
-        pointRadius: 3.5,
-        pointHoverRadius: 6.5,
-        pointBackgroundColor: color,
+        borderColor: pal.line,
+        backgroundColor: createChartAreaGradient(ctx, pal.top, pal.bottom),
+        borderWidth: idx < 3 ? 2.6 : 2,
+        tension: 0.44,
+        cubicInterpolationMode: 'monotone',
+        fill: true,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHitRadius: 12,
+        pointBackgroundColor: pal.line,
         pointBorderColor: pointStroke,
-        pointBorderWidth: 1.5,
+        pointBorderWidth: 2,
         hidden: idx >= 8,
         _matchPoints: t.matchPoints,
       };
@@ -2183,16 +2300,17 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: { duration: 420, easing: 'easeOutQuart' },
+        animation: { duration: 480, easing: 'easeOutQuart' },
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: {
             position: 'bottom',
             labels: {
               color: legendColor,
-              boxWidth: 12,
-              boxHeight: 12,
-              padding: 12,
+              usePointStyle: true,
+              pointStyle: 'line',
+              boxWidth: 16,
+              padding: 14,
               font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
             },
           },
@@ -2202,12 +2320,18 @@
             bodyColor: '#E2E8F0',
             padding: 10,
             cornerRadius: 8,
+            displayColors: true,
             callbacks: {
-              label: (ctx) => {
-                const ds = ctx.dataset;
-                const mPt = ds._matchPoints ? ds._matchPoints[ctx.dataIndex] : 0;
+              title: (items) => {
+                if (!items || !items.length) return '';
+                const m = trendData.matches[items[0].dataIndex];
+                return m ? `${m.label} • ${m.date || '-'}` : items[0].label;
+              },
+              label: (ctxItem) => {
+                const ds = ctxItem.dataset;
+                const mPt = ds._matchPoints ? ds._matchPoints[ctxItem.dataIndex] : 0;
                 const sign = mPt > 0 ? `+${mPt}` : `${mPt}`;
-                return ` ${ds.label}: ${ctx.parsed.y} Poin (${sign} di match ini)`;
+                return ` ${ds.label}: ${ctxItem.parsed.y} Poin (${sign})`;
               },
             },
           },
@@ -2215,18 +2339,21 @@
         scales: {
           x: {
             grid: { display: false },
+            border: { display: false },
             ticks: {
               color: tickColor,
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
-              maxRotation: 25,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '500' },
+              maxRotation: 0,
             },
           },
           y: {
             beginAtZero: true,
-            grid: { color: gridColor },
+            border: { display: false },
+            grid: { color: gridColor, drawTicks: false },
             ticks: {
               color: tickColor,
               precision: 0,
+              padding: 8,
               font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
             },
           },
@@ -6964,7 +7091,8 @@
     backDonateToForm();
     openModal('donateCoffeeModal');
     sendClientActivityLog('DONATION_OPEN', {
-      actor: (isAdminSession() && appState.adminUser && appState.adminUser.username) ? appState.adminUser.username : 'Tamu'
+      actor: (isAdminSession() && appState.adminUser && appState.adminUser.username) ? appState.adminUser.username : 'Tamu',
+      deviceHint: getClientDeviceHint()
     });
     setTimeout(() => {
       if (nameEl) nameEl.focus();
@@ -7031,12 +7159,36 @@
   window.bootPortalApp = bootPortalApp;
   function logInitialWebAccess() {
     try {
+      const sid = getClientTabSessionId();
       if (!sessionStorage.getItem('vinnart_web_access_logged')) {
         sessionStorage.setItem('vinnart_web_access_logged', '1');
-        sendClientActivityLog('WEB_ACCESS', { mode: 'pengunjung' });
+        sendClientActivityLog('WEB_ACCESS', {
+          mode: 'pengunjung',
+          sessionId: sid,
+          deviceHint: getClientDeviceHint()
+        });
       }
     } catch (e) {}
   }
+  function sendWebAccessDurationBeacon() {
+    try {
+      const sid = sessionStorage.getItem('vinnart_tab_session_id');
+      const startMs = Number(sessionStorage.getItem('vinnart_tab_start_ms') || 0);
+      if (!sid || !startMs) return;
+      const durationSec = Math.max(1, Math.round((Date.now() - startMs) / 1000));
+      const payload = JSON.stringify({
+        method: 'recordClientLog',
+        args: ['WEB_ACCESS_END', { sessionId: sid, durationSec, deviceHint: getClientDeviceHint() }]
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/rpc', new Blob([payload], { type: 'application/json' }));
+      }
+    } catch (e) {}
+  }
+  window.addEventListener('pagehide', sendWebAccessDurationBeacon);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendWebAccessDurationBeacon();
+  });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       bootPortalApp();

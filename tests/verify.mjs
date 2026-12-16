@@ -100,8 +100,20 @@ async function run() {
   const badClientLog = await engine.recordClientLog('CHANGE', {});
   assert.equal(badClientLog.success, false, 'Klien tidak boleh menyuntikkan log CHANGE');
 
-  const webAccessLog = await engine.recordClientLog('WEB_ACCESS', { mode: 'guest' }, { ip: '127.0.0.1', userAgent: 'TestSuite' });
+  const testSid = 'TestTab123';
+  const webAccessLog = await engine.recordClientLog(
+    'WEB_ACCESS',
+    { mode: 'guest', sessionId: testSid, deviceHint: 'HP' },
+    { ip: '127.0.0.1', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' }
+  );
   assert.equal(webAccessLog.success, true);
+
+  const webAccessEndLog = await engine.recordClientLog(
+    'WEB_ACCESS_END',
+    { sessionId: testSid, durationSec: 135, deviceHint: 'HP' },
+    { ip: '127.0.0.1', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' }
+  );
+  assert.equal(webAccessEndLog.success, true);
 
   const donateLog = await engine.recordClientLog('DONATION_OPEN', { actor: 'Tamu' }, { ip: '127.0.0.1', userAgent: 'TestSuite' });
   assert.equal(donateLog.success, true);
@@ -117,7 +129,11 @@ async function run() {
   assert.ok(adminLogs.counts.access >= 1, 'Harus ada log ACCESS');
   assert.ok(adminLogs.counts.donation >= 1, 'Harus ada log DONATION');
   assert.ok(adminLogs.counts.change >= 1, 'Harus ada log CHANGE');
-  console.log(`✅ ActivityLogs OK (Access: ${adminLogs.counts.access}, Donation: ${adminLogs.counts.donation}, Change: ${adminLogs.counts.change})`);
+  const accessEntry = adminLogs.logs.find((l) => l.logId === `ACC_${testSid}`);
+  assert.ok(accessEntry, 'Log akses sesi harus ditemukan');
+  assert.equal(accessEntry.duration, '2m 15d', 'Durasi akses harus terupdate menjadi 2m 15d');
+  assert.ok(accessEntry.device.includes('HP'), `Perangkat harus terdeteksi HP, didapat: ${accessEntry.device}`);
+  console.log(`✅ ActivityLogs OK (Access: ${adminLogs.counts.access}, Donation: ${adminLogs.counts.donation}, Change: ${adminLogs.counts.change}, Device: ${accessEntry.device}, Durasi: ${accessEntry.duration})`);
 
   console.log('🎉 SEMUA PENGUJIAN BERHASIL!');
 }
