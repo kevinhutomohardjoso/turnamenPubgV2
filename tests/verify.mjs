@@ -88,7 +88,36 @@ async function run() {
   assert.equal(dashRestored.matches.length, 1);
   assert.equal(dashRestored.leaderboard[0].teamName, 'GARUDA ESPORTS');
   assert.equal(dashRestored.leaderboard[0].totalPoints, 3);
+  assert.ok(dashRestored.teamPointsTrend && Array.isArray(dashRestored.teamPointsTrend.teams), 'teamPointsTrend harus tersedia');
+  assert.equal(dashRestored.teamPointsTrend.matches.length, 1);
+  assert.equal(dashRestored.teamPointsTrend.teams[0].cumulativePoints[0], 3);
   console.log('✅ Restore database menghapus data lama & mengganti penuh dengan backup baru OK');
+
+  // 6. Verifikasi Grafik Tren & ActivityLogs (ACCESS, DONATION, CHANGE)
+  const deniedLogs = await engine.getActivityLogs('forged.token', 'ALL');
+  assert.equal(deniedLogs.success, false, 'Tamu/token palsu dilarang membaca log');
+
+  const badClientLog = await engine.recordClientLog('CHANGE', {});
+  assert.equal(badClientLog.success, false, 'Klien tidak boleh menyuntikkan log CHANGE');
+
+  const webAccessLog = await engine.recordClientLog('WEB_ACCESS', { mode: 'guest' }, { ip: '127.0.0.1', userAgent: 'TestSuite' });
+  assert.equal(webAccessLog.success, true);
+
+  const donateLog = await engine.recordClientLog('DONATION_OPEN', { actor: 'Tamu' }, { ip: '127.0.0.1', userAgent: 'TestSuite' });
+  assert.equal(donateLog.success, true);
+
+  const rpcMatchRes = await engine.dispatchRpc('addMatchResult', [
+    login.token,
+    { matchKe: 2, date: '2026-12-06', chickenTeam: 'NUSANTARA PRO', runnerUpTeam: 'GARUDA ESPORTS' },
+  ], { ip: '127.0.0.1', userAgent: 'TestSuite' });
+  assert.equal(rpcMatchRes.success, true);
+
+  const adminLogs = await engine.getActivityLogs(login.token, 'ALL', 50);
+  assert.equal(adminLogs.success, true);
+  assert.ok(adminLogs.counts.access >= 1, 'Harus ada log ACCESS');
+  assert.ok(adminLogs.counts.donation >= 1, 'Harus ada log DONATION');
+  assert.ok(adminLogs.counts.change >= 1, 'Harus ada log CHANGE');
+  console.log(`✅ ActivityLogs OK (Access: ${adminLogs.counts.access}, Donation: ${adminLogs.counts.donation}, Change: ${adminLogs.counts.change})`);
 
   console.log('🎉 SEMUA PENGUJIAN BERHASIL!');
 }

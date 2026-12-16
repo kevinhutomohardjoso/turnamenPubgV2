@@ -27,7 +27,9 @@
     'addAdminAccount',
     'resetAllDatabase',
     'exportFullBackupSnapshot',
-    'restoreDatabaseFromBackup'
+    'restoreDatabaseFromBackup',
+    'recordClientLog',
+    'getActivityLogs'
   ];
 
   function createRunner() {
@@ -97,6 +99,9 @@
     activePlayerName: '',
     activeChartMetric: 'all',
     playerChartInstance: null,
+    dashboardChartMode: 'bar',
+    dashboardChartInstance: null,
+    activityLogFilter: 'ALL',
     calendarYear: 2026,
     calendarMonth: 11,
     calendarMonthMode: 'sync',
@@ -297,6 +302,12 @@
       localStorage.removeItem('pubg_admin_token');
       localStorage.removeItem('pubg_admin_user');
       showToast('Masuk dalam Mode Tamu (Hanya Lihat).', true);
+      try {
+        if (!sessionStorage.getItem('vinnart_guest_access_logged')) {
+          sessionStorage.setItem('vinnart_guest_access_logged', '1');
+          sendClientActivityLog('WEB_ACCESS', { mode: 'guest' });
+        }
+      } catch (e) {}
     }
     
     updateAccessModeUI();
@@ -455,7 +466,7 @@
 
   let activeAdminSubTab = 'status';
   function switchAdminSubTab(tabKey) {
-    const allowed = isAdminSession() ? ['status', 'backup', 'accounts', 'reset'] : ['status'];
+    const allowed = isAdminSession() ? ['status', 'backup', 'accounts', 'reset', 'logs'] : ['status'];
     const target = allowed.includes(tabKey) ? tabKey : 'status';
     activeAdminSubTab = target;
 
@@ -463,7 +474,8 @@
       status: { btn: 'adminSubTabStatus', pane: 'adminPaneStatus' },
       backup: { btn: 'adminSubTabBackup', pane: 'adminPaneBackup' },
       accounts: { btn: 'adminSubTabAccounts', pane: 'adminPaneAccounts' },
-      reset: { btn: 'adminSubTabReset', pane: 'adminPaneReset' }
+      reset: { btn: 'adminSubTabReset', pane: 'adminPaneReset' },
+      logs: { btn: 'adminSubTabLogs', pane: 'adminPaneLogs' }
     };
 
     Object.keys(map).forEach(k => {
@@ -476,6 +488,98 @@
     if (target === 'accounts' && typeof loadAdminAccountsList === 'function') {
       loadAdminAccountsList();
     }
+    if (target === 'logs' && typeof loadActivityLogs === 'function') {
+      loadActivityLogs();
+    }
+  }
+
+  function sendClientActivityLog(eventType, payload) {
+    try {
+      if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.recordClientLog === 'function') {
+        google.script.run
+          .withSuccessHandler(() => {})
+          .withFailureHandler(() => {})
+          .recordClientLog(eventType, payload || {});
+      }
+    } catch (e) {}
+  }
+
+  function filterActivityLogs(category) {
+    const cat = String(category || 'ALL').toUpperCase();
+    appState.activityLogFilter = cat;
+    ['ALL', 'ACCESS', 'DONATION', 'CHANGE'].forEach((c) => {
+      const btn = document.getElementById('logFilter' + c);
+      if (btn) btn.classList.toggle('active', c === cat);
+    });
+    loadActivityLogs();
+  }
+
+  function loadActivityLogs() {
+    if (!isAdminSession()) return;
+    const tbody = document.getElementById('activityLogsTableBody');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">Memuat log aktivitas...</td></tr>';
+    }
+    if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.getActivityLogs === 'function') {
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (!res || !res.success) {
+            if (tbody) {
+              tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#EF4444;">${escapeHtml(res ? res.message : 'Gagal memuat log.')}</td></tr>`;
+            }
+            return;
+          }
+          const counts = res.counts || {};
+          const elTot = document.getElementById('logCountTotal');
+          const elAcc = document.getElementById('logCountAccess');
+          const elDon = document.getElementById('logCountDonation');
+          const elChg = document.getElementById('logCountChange');
+          if (elTot) elTot.innerText = counts.total || 0;
+          if (elAcc) elAcc.innerText = counts.access || 0;
+          if (elDon) elDon.innerText = counts.donation || 0;
+          if (elChg) elChg.innerText = counts.change || 0;
+          renderActivityLogsTable(res.logs || []);
+        })
+        .withFailureHandler((err) => {
+          if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#EF4444;">Error: ${escapeHtml(err ? err.toString() : 'Gagal memuat log')}</td></tr>`;
+          }
+        })
+        .getActivityLogs(appState.adminToken, appState.activityLogFilter || 'ALL', 150);
+    }
+  }
+
+  function renderActivityLogsTable(logs) {
+    const tbody = document.getElementById('activityLogsTableBody');
+    if (!tbody) return;
+    if (!Array.isArray(logs) || logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">Belum ada catatan aktivitas untuk filter ini.</td></tr>';
+      return;
+    }
+
+    const badgeStyle = (cat) => {
+      if (cat === 'ACCESS') return 'background:rgba(56,189,248,0.14); color:#38BDF8; border:1px solid rgba(56,189,248,0.35);';
+      if (cat === 'DONATION') return 'background:rgba(34,197,94,0.14); color:#22C55E; border:1px solid rgba(34,197,94,0.35);';
+      return 'background:rgba(245,158,11,0.14); color:#F59E0B; border:1px solid rgba(245,158,11,0.35);';
+    };
+    const catLabel = (cat) => {
+      if (cat === 'ACCESS') return 'AKSES WEB';
+      if (cat === 'DONATION') return 'DONASI';
+      return 'PERUBAHAN';
+    };
+
+    tbody.innerHTML = logs.map((l) => `
+      <tr>
+        <td style="white-space:nowrap; font-size:12px; color:var(--text-muted);">${escapeHtml(l.time || '-')}</td>
+        <td style="white-space:nowrap;">
+          <span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700; ${badgeStyle(l.category)}">${catLabel(l.category)}</span>
+        </td>
+        <td style="white-space:nowrap; font-weight:600;">${escapeHtml(l.actor || '-')}</td>
+        <td style="white-space:nowrap;">${escapeHtml(l.action || '-')}</td>
+        <td style="font-size:12.5px;">${escapeHtml(l.detail || '-')}</td>
+        <td style="font-size:11.5px; color:var(--text-muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(l.source || '-')}">${escapeHtml(l.source || '-')}</td>
+      </tr>
+    `).join('');
   }
 
   function handleAdminPanelToggle() {
@@ -1884,6 +1988,7 @@
     }
 
     renderLeaderboardTables(res.leaderboard || []);
+    renderDashboardTeamPointsChart(res.leaderboard || [], res.teamPointsTrend || null, appState.dashboardChartMode);
     renderMatchesTable(res.matches || []);
     renderTeamsAndRosters(res.teams || [], res.leaderboard || []);
     populateMatchFormSelectors(res.teams || []);
@@ -1911,6 +2016,223 @@
 
   function onDataError(err) {
     showToast('Error koneksi Google Sheets: ' + err.toString(), false);
+  }
+
+  function switchDashboardChartMode(mode) {
+    appState.dashboardChartMode = mode === 'line' ? 'line' : 'bar';
+    const btnBar = document.getElementById('btnDashChartBar');
+    const btnLine = document.getElementById('btnDashChartLine');
+    if (btnBar) btnBar.classList.toggle('active', appState.dashboardChartMode === 'bar');
+    if (btnLine) btnLine.classList.toggle('active', appState.dashboardChartMode === 'line');
+    if (appState.data) {
+      renderDashboardTeamPointsChart(appState.data.leaderboard || [], appState.data.teamPointsTrend || null, appState.dashboardChartMode);
+    }
+  }
+
+  function renderDashboardTeamPointsChart(leaderboard, trendData, mode) {
+    const canvas = document.getElementById('dashboardTeamPointsChart');
+    if (!canvas) return;
+
+    if (appState.dashboardChartInstance) {
+      appState.dashboardChartInstance.destroy();
+      appState.dashboardChartInstance = null;
+    }
+
+    const chartMode = mode === 'line' ? 'line' : 'bar';
+    const teamsList = Array.isArray(leaderboard) ? leaderboard : [];
+
+    if (teamsList.length === 0 || (chartMode === 'line' && (!trendData || !trendData.matches || trendData.matches.length === 0))) {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '13px Plus Jakarta Sans, sans-serif';
+      ctx.fillStyle = '#94A3B8';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        chartMode === 'line'
+          ? 'Belum ada data match untuk menampilkan tren poin.'
+          : 'Belum ada data tim untuk ditampilkan pada grafik.',
+        canvas.width / 2,
+        145
+      );
+      return;
+    }
+
+    const activeTheme = document.documentElement.getAttribute('data-theme') || appState.theme || 'amoled';
+    const isLight = activeTheme === 'light';
+    const gridColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(142, 216, 248, 0.11)';
+    const tickColor = isLight ? '#475569' : '#94B8D4';
+    const legendColor = isLight ? '#0F172A' : '#E2F1FF';
+    const tooltipBg = isLight ? 'rgba(15, 23, 42, 0.94)' : 'rgba(6, 14, 23, 0.96)';
+    const pointStroke = isLight ? '#FFFFFF' : (activeTheme === 'dark' ? '#102B46' : '#060E17');
+
+    if (typeof Chart === 'undefined') return;
+
+    if (chartMode === 'bar') {
+      const sorted = [...teamsList].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0));
+      const labels = sorted.map((t) => t.teamName);
+      const dataValues = sorted.map((t) => Number(t.totalPoints || 0));
+      const bgColors = sorted.map((_, idx) => {
+        if (idx === 0) return 'rgba(245, 158, 11, 0.85)';
+        if (idx === 1) return 'rgba(148, 163, 184, 0.85)';
+        if (idx === 2) return 'rgba(217, 119, 6, 0.85)';
+        return 'rgba(56, 189, 248, 0.78)';
+      });
+      const borderColors = sorted.map((_, idx) => {
+        if (idx === 0) return '#F59E0B';
+        if (idx === 1) return '#94A3B8';
+        if (idx === 2) return '#D97706';
+        return '#38BDF8';
+      });
+
+      appState.dashboardChartInstance = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Total Poin',
+              data: dataValues,
+              backgroundColor: bgColors,
+              borderColor: borderColors,
+              borderWidth: 1.5,
+              borderRadius: 6,
+              maxBarThickness: 42,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 420, easing: 'easeOutQuart' },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tooltipBg,
+              titleColor: '#F8FAFC',
+              bodyColor: '#E2E8F0',
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                label: (ctx) => {
+                  const t = sorted[ctx.dataIndex];
+                  return ` Total: ${t.totalPoints} Poin • ${t.chickenCount || 0} WWCD • ${t.matchesPlayed || 0} Match`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: tickColor,
+                font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+                maxRotation: 35,
+                minRotation: 0,
+              },
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                precision: 0,
+                font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+              },
+            },
+          },
+        },
+      });
+      return;
+    }
+
+    // Mode Line: Tren Akumulasi Poin per Match
+    const palette = [
+      '#F59E0B', '#38BDF8', '#FF6B2B', '#22C55E',
+      '#A78BFA', '#EC4899', '#14B8A6', '#EAB308',
+      '#60A5FA', '#F87171', '#34D399', '#C084FC',
+    ];
+    const matchLabels = trendData.matches.map((m) => `${m.label} (${m.date || '-'})`);
+    const trendTeams = Array.isArray(trendData.teams) ? trendData.teams : [];
+
+    const datasets = trendTeams.map((t, idx) => {
+      const color = palette[idx % palette.length];
+      return {
+        label: t.teamName,
+        data: t.cumulativePoints,
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: idx < 3 ? 2.8 : 2,
+        tension: 0.3,
+        fill: false,
+        pointRadius: 3.5,
+        pointHoverRadius: 6.5,
+        pointBackgroundColor: color,
+        pointBorderColor: pointStroke,
+        pointBorderWidth: 1.5,
+        hidden: idx >= 8,
+        _matchPoints: t.matchPoints,
+      };
+    });
+
+    appState.dashboardChartInstance = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: matchLabels,
+        datasets,
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 420, easing: 'easeOutQuart' },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: legendColor,
+              boxWidth: 12,
+              boxHeight: 12,
+              padding: 12,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+            },
+          },
+          tooltip: {
+            backgroundColor: tooltipBg,
+            titleColor: '#F8FAFC',
+            bodyColor: '#E2E8F0',
+            padding: 10,
+            cornerRadius: 8,
+            callbacks: {
+              label: (ctx) => {
+                const ds = ctx.dataset;
+                const mPt = ds._matchPoints ? ds._matchPoints[ctx.dataIndex] : 0;
+                const sign = mPt > 0 ? `+${mPt}` : `${mPt}`;
+                return ` ${ds.label}: ${ctx.parsed.y} Poin (${sign} di match ini)`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: tickColor,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+              maxRotation: 25,
+            },
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: gridColor },
+            ticks: {
+              color: tickColor,
+              precision: 0,
+              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+            },
+          },
+        },
+      },
+    });
   }
 
   function renderLeaderboardTables(leaderboard) {
@@ -5968,6 +6290,9 @@
     if (myTeam && myTeam.playerSummaries && appState.activePlayerName) {
       renderPlayerChart(myTeam.playerSummaries[appState.activePlayerName], appState.activeChartMetric);
     }
+    if (appState.data) {
+      renderDashboardTeamPointsChart(appState.data.leaderboard || [], appState.data.teamPointsTrend || null, appState.dashboardChartMode);
+    }
     showToast('Beralih ke ' + (appState.theme === 'amoled' ? 'Mode AMOLED (Pitch Black)' : (appState.theme === 'dark' ? 'Mode Gelap' : 'Mode Terang')), true);
   }
 
@@ -6638,6 +6963,9 @@
 
     backDonateToForm();
     openModal('donateCoffeeModal');
+    sendClientActivityLog('DONATION_OPEN', {
+      actor: (isAdminSession() && appState.adminUser && appState.adminUser.username) ? appState.adminUser.username : 'Tamu'
+    });
     setTimeout(() => {
       if (nameEl) nameEl.focus();
     }, 60);
@@ -6701,8 +7029,20 @@
     }, { passive: true });
   })();
   window.bootPortalApp = bootPortalApp;
+  function logInitialWebAccess() {
+    try {
+      if (!sessionStorage.getItem('vinnart_web_access_logged')) {
+        sessionStorage.setItem('vinnart_web_access_logged', '1');
+        sendClientActivityLog('WEB_ACCESS', { mode: 'pengunjung' });
+      }
+    } catch (e) {}
+  }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bootPortalApp);
+    document.addEventListener('DOMContentLoaded', () => {
+      bootPortalApp();
+      logInitialWebAccess();
+    });
   } else {
     bootPortalApp();
+    logInitialWebAccess();
   }

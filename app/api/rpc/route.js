@@ -21,7 +21,10 @@ export async function POST(request) {
       );
     }
 
-    const result = await dispatchRpc(method, args);
+    const forwarded = request.headers.get('x-forwarded-for') || '';
+    const ip = forwarded.split(',')[0].trim() || request.headers.get('x-real-ip') || '-';
+    const ua = (request.headers.get('user-agent') || '-').slice(0, 140);
+    const result = await dispatchRpc(method, args, { ip, userAgent: ua });
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (err) {
     return NextResponse.json(
