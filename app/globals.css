@@ -3300,6 +3300,20 @@
   .activity-logs-table tbody tr:hover td {
     background: rgba(148, 163, 184, 0.05);
   }
+  /* Warna Teks Notifikasi Kontras (Light, Dark, AMOLED) */
+  [data-theme="light"] .notif-cat-donation { color: #15803D; }
+  [data-theme="light"] .notif-cat-change { color: #B91C1C; }
+  [data-theme="light"] .notif-cat-access { color: #0369A1; }
+  [data-theme="dark"] .notif-cat-donation,
+  [data-theme="amoled"] .notif-cat-donation { color: #34D399; }
+  [data-theme="dark"] .notif-cat-change,
+  [data-theme="amoled"] .notif-cat-change { color: #F87171; }
+  [data-theme="dark"] .notif-cat-access,
+  [data-theme="amoled"] .notif-cat-access { color: #38BDF8; }
+  .admin-notif-item.unread {
+    background: rgba(56, 189, 248, 0.07);
+    border-left: 3px solid var(--primary);
+  }
   .admin-subnav-bar {
     display: flex;
     gap: 6px;

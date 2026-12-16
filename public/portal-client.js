@@ -101,6 +101,7 @@
     playerChartInstance: null,
     dashboardChartMode: 'line',
     dashboardChartInstance: null,
+    dashboardChartTeamFilter: 'ALL',
     activityLogFilter: 'ALL',
     calendarYear: 2026,
     calendarMonth: 11,
@@ -559,6 +560,34 @@
     if (pop) pop.style.display = 'none';
   }
 
+  function getUnreadAdminNotifIds(logs) {
+    let lastSeen = '';
+    try { lastSeen = localStorage.getItem('pubg_admin_last_seen_log') || ''; } catch (e) {}
+    const unread = new Set();
+    if (!Array.isArray(logs) || logs.length === 0) return unread;
+    for (let i = 0; i < logs.length; i++) {
+      if (logs[i].logId && logs[i].logId === lastSeen) break;
+      if (logs[i].logId) unread.add(logs[i].logId);
+    }
+    return unread;
+  }
+
+  function updateMarkReadButtonUI(hasUnread) {
+    const btn = document.getElementById('btnMarkAdminNotifsRead');
+    if (!btn) return;
+    if (hasUnread) {
+      btn.innerText = 'Tandai Dibaca';
+      btn.style.opacity = '1';
+      btn.style.cursor = 'pointer';
+      btn.disabled = false;
+    } else {
+      btn.innerText = 'Sudah Dibaca ✓';
+      btn.style.opacity = '0.6';
+      btn.style.cursor = 'default';
+      btn.disabled = true;
+    }
+  }
+
   function pollAdminNotifications() {
     if (!isAdminSession() || !appState.adminToken) return;
     if (typeof google === 'undefined' || !google.script || !google.script.run || typeof google.script.run.getActivityLogs !== 'function') return;
@@ -566,16 +595,13 @@
       .withSuccessHandler((res) => {
         if (!res || !res.success || !Array.isArray(res.logs)) return;
         adminNotifLatestLogs = res.logs;
-        renderAdminNotifList(res.logs);
-        const latestId = res.logs.length > 0 ? res.logs[0].logId : '';
-        let lastSeen = '';
-        try { lastSeen = localStorage.getItem('pubg_admin_last_seen_log') || ''; } catch (e) {}
+        const unreadIds = getUnreadAdminNotifIds(res.logs);
+        renderAdminNotifList(res.logs, unreadIds);
         const dot = document.getElementById('adminNotifDot');
-        const pop = document.getElementById('adminNotifPopover');
-        const isPopOpen = pop && pop.style.display === 'block';
         if (dot) {
-          dot.style.display = (latestId && latestId !== lastSeen && !isPopOpen) ? 'block' : 'none';
+          dot.style.display = unreadIds.size > 0 ? 'block' : 'none';
         }
+        updateMarkReadButtonUI(unreadIds.size > 0);
       })
       .withFailureHandler(() => {})
       .getActivityLogs(appState.adminToken, 'ALL', 25);
@@ -588,7 +614,6 @@
     const willOpen = pop.style.display !== 'block';
     pop.style.display = willOpen ? 'block' : 'none';
     if (willOpen) {
-      markAdminNotifsRead();
       pollAdminNotifications();
     }
   }
@@ -599,6 +624,8 @@
     if (adminNotifLatestLogs.length > 0 && adminNotifLatestLogs[0].logId) {
       try { localStorage.setItem('pubg_admin_last_seen_log', adminNotifLatestLogs[0].logId); } catch (e) {}
     }
+    renderAdminNotifList(adminNotifLatestLogs, new Set());
+    updateMarkReadButtonUI(false);
   }
 
   function openAllActivityLogsFromNotif() {
@@ -612,28 +639,39 @@
     }, 80);
   }
 
-  function renderAdminNotifList(logs) {
+  function renderAdminNotifList(logs, unreadIdsSet) {
     const listEl = document.getElementById('adminNotifList');
     if (!listEl) return;
     if (!Array.isArray(logs) || logs.length === 0) {
       listEl.innerHTML = '<div style="padding:20px; text-align:center; font-size:12px; color:var(--text-muted);">Belum ada notifikasi aktivitas.</div>';
       return;
     }
+    const unread = unreadIdsSet instanceof Set ? unreadIdsSet : getUnreadAdminNotifIds(logs);
     listEl.innerHTML = logs.slice(0, 15).map((l) => {
-      const catColor = l.category === 'ACCESS' ? '#38BDF8' : (l.category === 'DONATION' ? '#22C55E' : '#F59E0B');
+      const catCls = l.category === 'ACCESS'
+        ? 'notif-cat-access'
+        : l.category === 'DONATION'
+        ? 'notif-cat-donation'
+        : 'notif-cat-change';
+      const dotColor = l.category === 'ACCESS'
+        ? '#0EA5E9'
+        : l.category === 'DONATION'
+        ? '#10B981'
+        : '#EF4444';
       const catTag = l.category === 'ACCESS' ? 'Akses' : (l.category === 'DONATION' ? 'Donasi' : 'Perubahan');
       const devPart = (l.device && l.device !== '-') ? ` • ${escapeHtml(l.device)}` : '';
       const durPart = (l.duration && l.duration !== '-') ? ` (${escapeHtml(l.duration)})` : '';
+      const isUnread = l.logId && unread.has(l.logId);
       return `
-        <div style="padding: 9px 14px; border-bottom: 1px solid var(--border-color); display: flex; gap: 10px; align-items: flex-start;">
-          <span style="width: 8px; height: 8px; border-radius: 50%; background: ${catColor}; margin-top: 5px; flex-shrink: 0;"></span>
+        <div class="admin-notif-item ${isUnread ? 'unread' : ''}" style="padding: 9px 14px; border-bottom: 1px solid var(--border-color); display: flex; gap: 10px; align-items: flex-start;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: ${dotColor}; margin-top: 5px; flex-shrink: 0;"></span>
           <div style="min-width: 0; flex: 1;">
             <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
-              <span style="font-size: 12px; font-weight: 700; color: var(--text-main);">${escapeHtml(l.action || '-')}</span>
-              <span style="font-size: 10px; font-weight: 700; color: ${catColor};">${catTag}</span>
+              <span class="${catCls}" style="font-size: 12px; font-weight: 700;">${escapeHtml(l.action || '-')}</span>
+              <span class="${catCls}" style="font-size: 10px; font-weight: 700;">${catTag}${isUnread ? ' • Baru' : ''}</span>
             </div>
             <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35;">
-              <strong>${escapeHtml(l.actor || '-')}</strong> — ${escapeHtml(l.detail || '-')}${devPart}${durPart}
+              <strong style="color: var(--text-main);">${escapeHtml(l.actor || '-')}</strong> — ${escapeHtml(l.detail || '-')}${devPart}${durPart}
             </div>
             <div style="font-size: 10.5px; color: var(--text-muted); opacity: 0.8; margin-top: 2px;">${escapeHtml(l.time || '-')}</div>
           </div>
@@ -756,6 +794,7 @@
       const actorName = String(l.actor || 'Tamu');
       const initial = escapeHtml(actorName.charAt(0).toUpperCase());
       const devText = escapeHtml(l.device && l.device !== '-' ? l.device : 'Web');
+      const ipText = escapeHtml(l.ip && l.ip !== '-' ? l.ip : '-');
       const hasDur = l.duration && l.duration !== '-' && l.duration !== "'-";
       const durBadge = hasDur
         ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:${l.duration === 'Aktif' ? 'rgba(34,197,94,0.14)' : 'rgba(148,163,184,0.14)'}; color:${l.duration === 'Aktif' ? '#22C55E' : 'var(--text-main)'};">${escapeHtml(l.duration)}</span>`
@@ -772,7 +811,10 @@
             <div style="font-size:12.5px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(l.action || '-')}">${escapeHtml(l.action || '-')}</div>
             <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(l.detail || '-')}">${escapeHtml(l.detail || '-')}</div>
           </td>
-          <td style="white-space:nowrap; font-size:12px; color:var(--text-main);" title="${devText}">${devText}</td>
+          <td>
+            <div style="font-size:12px; font-weight:600; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${devText}">${devText}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="IP: ${ipText}">IP: ${ipText}</div>
+          </td>
           <td style="white-space:nowrap;">${durBadge}</td>
           <td style="white-space:nowrap;">
             <div style="display:inline-flex; align-items:center; gap:7px;">
@@ -2222,16 +2264,36 @@
     showToast('Error koneksi Google Sheets: ' + err.toString(), false);
   }
 
+  function onDashboardChartTeamChange(teamName) {
+    appState.dashboardChartTeamFilter = teamName || 'ALL';
+    if (appState.data) {
+      renderDashboardTeamPointsChart(appState.data.leaderboard || [], appState.data.teamPointsTrend || null);
+    }
+  }
+
   function renderDashboardTeamPointsChart(leaderboard, trendData) {
     const canvas = document.getElementById('dashboardTeamPointsChart');
     if (!canvas) return;
+
+    const teamSel = document.getElementById('dashboardChartTeamFilter');
+    const teamsList = Array.isArray(leaderboard) ? leaderboard : [];
+    if (teamSel) {
+      const prevVal = appState.dashboardChartTeamFilter || 'ALL';
+      const opts = ['<option value="ALL">Semua Tim (Top 8)</option>'];
+      teamsList.forEach((t) => {
+        opts.push(`<option value="${escapeHtml(t.teamName)}">${escapeHtml(t.teamName)}</option>`);
+      });
+      teamSel.innerHTML = opts.join('');
+      const exists = prevVal === 'ALL' || teamsList.some((t) => t.teamName === prevVal);
+      appState.dashboardChartTeamFilter = exists ? prevVal : 'ALL';
+      teamSel.value = appState.dashboardChartTeamFilter;
+    }
 
     if (appState.dashboardChartInstance) {
       appState.dashboardChartInstance.destroy();
       appState.dashboardChartInstance = null;
     }
 
-    const teamsList = Array.isArray(leaderboard) ? leaderboard : [];
     const hasMatches = trendData && Array.isArray(trendData.matches) && trendData.matches.length > 0;
 
     if (teamsList.length === 0 || !hasMatches) {
@@ -2269,7 +2331,11 @@
 
     const ctx = canvas.getContext('2d');
     const matchLabels = trendData.matches.map((m) => m.label);
-    const trendTeams = Array.isArray(trendData.teams) ? trendData.teams : [];
+    const allTrendTeams = Array.isArray(trendData.teams) ? trendData.teams : [];
+    const selectedTeam = appState.dashboardChartTeamFilter || 'ALL';
+    const trendTeams = selectedTeam === 'ALL'
+      ? allTrendTeams
+      : allTrendTeams.filter((t) => t.teamName === selectedTeam);
 
     const datasets = trendTeams.map((t, idx) => {
       const pal = palette[idx % palette.length];
@@ -2278,7 +2344,7 @@
         data: t.cumulativePoints,
         borderColor: pal.line,
         backgroundColor: createChartAreaGradient(ctx, pal.top, pal.bottom),
-        borderWidth: idx < 3 ? 2.6 : 2,
+        borderWidth: (selectedTeam !== 'ALL' || idx < 3) ? 2.6 : 2,
         tension: 0.44,
         cubicInterpolationMode: 'monotone',
         fill: true,
@@ -2288,7 +2354,7 @@
         pointBackgroundColor: pal.line,
         pointBorderColor: pointStroke,
         pointBorderWidth: 2,
-        hidden: idx >= 8,
+        hidden: selectedTeam === 'ALL' ? idx >= 8 : false,
         _matchPoints: t.matchPoints,
       };
     });

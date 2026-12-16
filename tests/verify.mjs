@@ -133,7 +133,8 @@ async function run() {
   assert.ok(accessEntry, 'Log akses sesi harus ditemukan');
   assert.equal(accessEntry.duration, '2m 15d', 'Durasi akses harus terupdate menjadi 2m 15d');
   assert.ok(accessEntry.device.includes('HP'), `Perangkat harus terdeteksi HP, didapat: ${accessEntry.device}`);
-  console.log(`✅ ActivityLogs OK (Access: ${adminLogs.counts.access}, Donation: ${adminLogs.counts.donation}, Change: ${adminLogs.counts.change}, Device: ${accessEntry.device}, Durasi: ${accessEntry.duration})`);
+  assert.equal(accessEntry.ip, '127.0.0.1', 'IP Address harus terekstrak dari Sumber');
+  console.log(`✅ ActivityLogs OK (Access: ${adminLogs.counts.access}, Donation: ${adminLogs.counts.donation}, Change: ${adminLogs.counts.change}, Device: ${accessEntry.device}, IP: ${accessEntry.ip}, Durasi: ${accessEntry.duration})`);
 
   console.log('🎉 SEMUA PENGUJIAN BERHASIL!');
 }
