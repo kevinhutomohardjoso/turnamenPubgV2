@@ -548,7 +548,7 @@
       if (isAdminSession() && document.visibilityState === 'visible') {
         pollAdminNotifications();
       }
-    }, 15000);
+    }, 30000);
   }
 
   function stopAdminNotifPolling() {
@@ -2292,6 +2292,10 @@
     if (appState.dashboardChartInstance) {
       appState.dashboardChartInstance.destroy();
       appState.dashboardChartInstance = null;
+    }
+    if (typeof Chart !== 'undefined' && typeof Chart.getChart === 'function') {
+      const existing = Chart.getChart(canvas);
+      if (existing) existing.destroy();
     }
 
     const hasMatches = trendData && Array.isArray(trendData.matches) && trendData.matches.length > 0;

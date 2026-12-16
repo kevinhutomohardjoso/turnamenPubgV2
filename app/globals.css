@@ -3300,6 +3300,17 @@
   .activity-logs-table tbody tr:hover td {
     background: rgba(148, 163, 184, 0.05);
   }
+  [data-theme="dark"], [data-theme="amoled"] {
+    color-scheme: dark;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+  #dashboardChartTeamFilter option,
+  select option {
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+  }
   /* Warna Teks Notifikasi Kontras (Light, Dark, AMOLED) */
   [data-theme="light"] .notif-cat-donation { color: #15803D; }
   [data-theme="light"] .notif-cat-change { color: #B91C1C; }
