@@ -716,7 +716,7 @@
     });
 
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada catatan aktivitas yang cocok.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada catatan aktivitas yang cocok.</td></tr>';
       return;
     }
 
@@ -756,26 +756,28 @@
       const actorName = String(l.actor || 'Tamu');
       const initial = escapeHtml(actorName.charAt(0).toUpperCase());
       const devText = escapeHtml(l.device && l.device !== '-' ? l.device : 'Web');
-      const durText = l.duration && l.duration !== '-' ? `<span style="display:inline-block; margin-left:6px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:rgba(148,163,184,0.14); color:var(--text-main);">${escapeHtml(l.duration)}</span>` : '';
+      const hasDur = l.duration && l.duration !== '-' && l.duration !== "'-";
+      const durBadge = hasDur
+        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:${l.duration === 'Aktif' ? 'rgba(34,197,94,0.14)' : 'rgba(148,163,184,0.14)'}; color:${l.duration === 'Aktif' ? '#22C55E' : 'var(--text-main)'};">${escapeHtml(l.duration)}</span>`
+        : '<span style="color:var(--text-muted); font-size:12px;">—</span>';
       return `
         <tr>
           <td style="white-space:nowrap;">
-            <div style="display:inline-flex; align-items:center; gap:7px;">
+            <div style="display:inline-flex; align-items:center; gap:8px;">
               <span style="width:26px; height:26px; border-radius:50%; background:${tm.bg}; color:${tm.color}; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${tm.icon}</span>
               <span style="font-size:12px; font-weight:700; color:var(--text-main);">${tm.label}</span>
             </div>
           </td>
           <td>
-            <div style="font-size:12.5px; font-weight:700; color:var(--text-main);">${escapeHtml(l.action || '-')}</div>
-            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${escapeHtml(l.detail || '-')}</div>
+            <div style="font-size:12.5px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(l.action || '-')}">${escapeHtml(l.action || '-')}</div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(l.detail || '-')}">${escapeHtml(l.detail || '-')}</div>
           </td>
-          <td style="white-space:nowrap;">
-            <span style="font-size:12px; color:var(--text-main);">${devText}</span>${durText}
-          </td>
+          <td style="white-space:nowrap; font-size:12px; color:var(--text-main);" title="${devText}">${devText}</td>
+          <td style="white-space:nowrap;">${durBadge}</td>
           <td style="white-space:nowrap;">
             <div style="display:inline-flex; align-items:center; gap:7px;">
               <span style="width:22px; height:22px; border-radius:50%; background:${avatarBg(actorName)}; color:#FFFFFF; font-size:10.5px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${initial}</span>
-              <span style="font-size:12px; font-weight:600; color:var(--text-main);">${escapeHtml(actorName)}</span>
+              <span style="font-size:12px; font-weight:600; color:var(--text-main); overflow:hidden; text-overflow:ellipsis;">${escapeHtml(actorName)}</span>
             </div>
           </td>
           <td style="white-space:nowrap; text-align:right; font-size:11.5px; color:var(--text-muted);">${escapeHtml(l.time || '-')}</td>
