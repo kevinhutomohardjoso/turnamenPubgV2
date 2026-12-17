@@ -735,24 +735,92 @@
             tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#EF4444;">Error: ${escapeHtml(err ? err.toString() : 'Gagal memuat log')}</td></tr>`;
           }
         })
-        .getActivityLogs(appState.adminToken, appState.activityLogFilter || 'ALL', 150);
+        .getActivityLogs(appState.adminToken, appState.activityLogFilter || 'ALL', 0);
     }
   }
 
-  function renderActivityLogsTable(logs) {
-    const tbody = document.getElementById('activityLogsTableBody');
-    if (!tbody) return;
+  function getFilteredActivityLogs() {
+    const logs = appState.activityLogsCache || [];
     const searchEl = document.getElementById('activityLogSearchInput');
     const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
-    const list = (Array.isArray(logs) ? logs : []).filter((l) => {
+    return (Array.isArray(logs) ? logs : []).filter((l) => {
       if (!q) return true;
       return (
         String(l.actor || '').toLowerCase().includes(q) ||
         String(l.action || '').toLowerCase().includes(q) ||
         String(l.detail || '').toLowerCase().includes(q) ||
-        String(l.device || '').toLowerCase().includes(q)
+        String(l.device || '').toLowerCase().includes(q) ||
+        String(l.ip || '').toLowerCase().includes(q) ||
+        String(l.time || '').toLowerCase().includes(q)
       );
     });
+  }
+
+  function sanitizeSpreadsheetCell(val) {
+    const s = String(val === undefined || val === null ? '-' : val);
+    return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  }
+
+  function downloadActivityLogs(format) {
+    if (!isAdminSession()) {
+      showToast('Hanya Admin yang dapat mengunduh log.', false);
+      return;
+    }
+    const list = getFilteredActivityLogs();
+    if (!list.length) {
+      showToast('Tidak ada data log untuk diunduh.', false);
+      return;
+    }
+
+    const catMap = { ACCESS: 'Akses Web', DONATION: 'Donasi', CHANGE: 'Perubahan' };
+    const headers = ['Waktu (WIB)', 'Kategori', 'Aktor', 'Aksi', 'Detail', 'Perangkat', 'IP Address', 'Durasi', 'Sumber'];
+    const rows = list.map((l) => [
+      sanitizeSpreadsheetCell(l.time || '-'),
+      sanitizeSpreadsheetCell(catMap[l.category] || l.category || '-'),
+      sanitizeSpreadsheetCell(l.actor || '-'),
+      sanitizeSpreadsheetCell(l.action || '-'),
+      sanitizeSpreadsheetCell(l.detail || '-'),
+      sanitizeSpreadsheetCell(l.device || '-'),
+      sanitizeSpreadsheetCell(l.ip || '-'),
+      sanitizeSpreadsheetCell(l.duration || '-'),
+      sanitizeSpreadsheetCell(l.source || '-'),
+    ]);
+
+    const filterTag = String(appState.activityLogFilter || 'ALL').toLowerCase();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const baseName = `Log_Aktivitas_${filterTag}_${dateStamp}`;
+
+    if (format === 'xlsx' && typeof XLSX !== 'undefined') {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      ws['!cols'] = [
+        { wch: 20 }, { wch: 13 }, { wch: 18 }, { wch: 26 },
+        { wch: 44 }, { wch: 26 }, { wch: 16 }, { wch: 12 }, { wch: 36 },
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, 'ActivityLogs');
+      XLSX.writeFile(wb, `${baseName}.xlsx`);
+      showToast(`Berhasil mengunduh ${list.length} baris log (${baseName}.xlsx).`, true);
+      return;
+    }
+
+    const csvEscape = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const csvLines = [headers.map(csvEscape).join(','), ...rows.map((r) => r.map(csvEscape).join(','))];
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${baseName}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Berhasil mengunduh ${list.length} baris log (${baseName}.csv).`, true);
+  }
+
+  function renderActivityLogsTable(logs) {
+    const tbody = document.getElementById('activityLogsTableBody');
+    if (!tbody) return;
+    const list = getFilteredActivityLogs();
 
     if (list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada catatan aktivitas yang cocok.</td></tr>';

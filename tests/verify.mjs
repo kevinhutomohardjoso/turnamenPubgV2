@@ -126,8 +126,9 @@ async function run() {
   ], { ip: '127.0.0.1', userAgent: 'TestSuite' });
   assert.equal(rpcMatchRes.success, true);
 
-  const adminLogs = await engine.getActivityLogs(login.token, 'ALL', 50);
+  const adminLogs = await engine.getActivityLogs(login.token, 'ALL', 0);
   assert.equal(adminLogs.success, true);
+  assert.equal(adminLogs.logs.length, adminLogs.counts.total, 'getActivityLogs(limit=0) harus mengembalikan seluruh log tanpa batas');
   assert.ok(adminLogs.counts.access >= 1, 'Harus ada log ACCESS');
   assert.ok(adminLogs.counts.donation >= 1, 'Harus ada log DONATION');
   assert.ok(adminLogs.counts.change >= 1, 'Harus ada log CHANGE');
@@ -149,5 +150,5 @@ run()
   .finally(() => {
     try {
       if (fs.existsSync(tempDbPath)) fs.unlinkSync(tempDbPath);
-    } catch {}
+    } catch { }
   });
