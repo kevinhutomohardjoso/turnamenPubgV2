@@ -44,19 +44,20 @@ async function run() {
   console.log('✅ Autentikasi & verifikasi tanda tangan HMAC OK');
 
   // 4. Tambah, Revisi, Hapus Match
+  const tNames = dash1.teams.map((t) => t.teamName);
   const addMatch = await engine.addMatchResult(login.token, {
-    matchKe: 9,
-    date: '2026-11-24',
-    chickenTeam: 'RRQ Ryu',
-    runnerUpTeam: 'Bigetron Red Aliens',
-    top3Team: 'Alter Ego Ares',
+    matchKe: 99,
+    date: '2026-12-31',
+    chickenTeam: tNames[0],
+    runnerUpTeam: tNames[1],
+    top3Team: tNames[2],
   });
   assert.equal(addMatch.success, true);
 
   const dashAfterMatch = await engine.getDashboardData('all');
   assert.equal(dashAfterMatch.matches.length, dash1.matches.length + 1);
 
-  const delMatch = await engine.deleteMatchResult(login.token, { matchKe: 9, date: '2026-11-24' });
+  const delMatch = await engine.deleteMatchResult(login.token, { matchKe: 99, date: '2026-12-31' });
   assert.equal(delMatch.success, true);
   console.log('✅ Tambah & hapus match tersinkronisasi OK');
 

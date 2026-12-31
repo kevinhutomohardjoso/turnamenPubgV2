@@ -104,19 +104,19 @@
     dashboardChartInstance: null,
     dashboardChartTeamFilter: 'ALL',
     activityLogFilter: 'ALL',
-    calendarYear: 2026,
-    calendarMonth: 11,
+    calendarYear: new Date().getFullYear(),
+    calendarMonth: new Date().getMonth() + 1,
     calendarMonthMode: 'sync',
     selectedMyTeam: '',
     playerComparisonMode: 'sync',
     playerComparisonRangeStart: '',
     playerComparisonRangeEnd: '',
     playerComparisonDateFilter: 'all',
-    globalFilter: { mode: 'all', value: '' },
+    globalFilter: { mode: 'month', value: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}` },
     pendingExportAction: null
   };
 
-  const VIEWER_ALLOWED_PAGES = ['dashboard', 'calendar', 'matches', 'teams', 'contact'];
+  const VIEWER_ALLOWED_PAGES = ['dashboard', 'calendar', 'matches', 'teams', 'contact', 'donate'];
 
   function isAdminSession() {
     return appState.accessMode === 'admin';
@@ -190,12 +190,13 @@
     appState.adminUser = null;
 
     applyTheme(appState.theme);
+    if (typeof initDesign2Effects === 'function') initDesign2Effects();
     initGlobalFilterState();
     updateAccessModeUI();
     openWelcomeGate();
 
     const initialHash = window.location.hash.replace('#', '').trim();
-    if (initialHash && ['dashboard', 'calendar', 'leaderboard', 'myteam', 'matches', 'teams', 'contact', 'admin'].includes(initialHash)) {
+    if (initialHash && ['dashboard', 'notifikasi', 'calendar', 'leaderboard', 'myteam', 'matches', 'teams', 'contact', 'admin', 'donate'].includes(initialHash)) {
       redirectToPage(initialHash, false);
     } else {
       redirectToPage('dashboard', false);
@@ -236,18 +237,15 @@
   // ========================================================================
     function toggleGatePasswordVisibility() {
     const input = document.getElementById('gateInputPass');
-    const icon = document.getElementById('gatePassEyeIcon');
+    const btn = document.getElementById('gatePassEyeIcon');
     if (!input) return;
+    const iconSpan = btn ? btn.querySelector('.material-symbols-outlined') : null;
     if (input.type === 'password') {
       input.type = 'text';
-      if (icon) {
-        icon.innerHTML = '<path d="M228,128a108.82,108.82,0,0,1-36.56,64.29l21.43,21.43a8,8,0,0,1-11.31,11.32l-176-176a8,8,0,0,1,11.31-11.32L58.54,59.39A108.82,108.82,0,0,1,128,48c47.92,0,89.65,29.41,100,80ZM80.12,80.12a88.75,88.75,0,0,0-52.12,47.88c10.35,50.59,52.08,80,100,80a87.66,87.66,0,0,0,44.75-12.06L151.49,174.7A36,36,0,0,1,101.3,124.51ZM128,156a28,28,0,0,0,28-28,27.56,27.56,0,0,0-2.45-11.23L116.77,79.55A28,28,0,0,0,128,156Z"/>';
-      }
+      if (iconSpan) iconSpan.textContent = 'visibility_off';
     } else {
       input.type = 'password';
-      if (icon) {
-        icon.innerHTML = '<path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.35c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231,128,133.33,133.33,0,0,1,207.93,158.75C185.67,180.81,158.78,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/>';
-      }
+      if (iconSpan) iconSpan.textContent = 'visibility';
     }
   }
 
@@ -434,7 +432,7 @@
       if (badge) { badge.className = 'access-pill admin'; badge.innerHTML = '<svg class="ph-icon" viewBox="0 0 256 256"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.09,101.44,30.74,25.06,47.16,30,48.24,30.33a8,8,0,0,0,3.34,0c1.08-.33,17.5-5.27,48.24-30.33C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40ZM178.34,106.34l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L116.69,144.69l50.34-50.35a8,8,0,0,1,11.31,11.32Z"/></svg> Mode Admin (Akses Penuh)'; }
       if (sideUser) sideUser.innerText = appState.adminUser ? appState.adminUser.name : 'Kevin Hutomo Hardjoso';
       if (sideRole) sideRole.innerText = 'Akses Penuh (Bisa Tambah/Edit)';
-      if (statusDot) { statusDot.style.background = '#22C55E'; statusDot.style.boxShadow = '0 0 8px rgba(34, 197, 94, 0.6)'; }
+      if (statusDot) { statusDot.style.background = '#D4D4D4'; statusDot.style.boxShadow = '0 0 8px rgba(34, 197, 94, 0.6)'; }
       if (adminStatusTitle) adminStatusTitle.innerText = 'Mode Admin (Aktif)';
       if (adminStatusDesc) adminStatusDesc.innerText = 'Anda memiliki hak akses penuh untuk mengelola hasil match, mengedit judul turnamen, dan mengubah roster tim.';
       if (btnAdminPanelAction) btnAdminPanelAction.innerText = 'Keluar ke Mode Tamu';
@@ -443,7 +441,7 @@
       if (badge) { badge.className = 'access-pill guest'; badge.innerHTML = '<svg class="ph-icon" viewBox="0 0 256 256"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg> Mode Tamu (Hanya Lihat)'; }
       if (sideUser) sideUser.innerText = 'Tamu (Guest)';
       if (sideRole) sideRole.innerText = 'Akses Baca Saja';
-      if (statusDot) { statusDot.style.background = '#5499C8'; statusDot.style.boxShadow = '0 0 8px rgba(84, 153, 200, 0.6)'; }
+      if (statusDot) { statusDot.style.background = '#A3A3A3'; statusDot.style.boxShadow = '0 0 8px rgba(84, 153, 200, 0.6)'; }
       if (adminStatusTitle) adminStatusTitle.innerText = 'Mode Tamu (Guest)';
       if (adminStatusDesc) adminStatusDesc.innerText = 'Anda saat ini dalam mode Tamu (Hanya Lihat). Untuk menambah match atau mengedit roster, silakan login dengan akun admin.';
       if (btnAdminPanelAction) btnAdminPanelAction.innerText = 'Login sebagai Admin';
@@ -487,10 +485,18 @@
     };
 
     Object.keys(map).forEach(k => {
-      const btn = document.getElementById(map[k].btn);
       const pane = document.getElementById(map[k].pane);
-      if (btn) btn.classList.toggle('active', k === target);
-      if (pane) pane.style.display = k === target ? 'block' : 'none';
+      if (pane) {
+        pane.classList.toggle('hidden', k !== target);
+        pane.style.display = k === target ? 'flex' : 'none';
+      }
+    });
+    document.querySelectorAll('.admin-sub-tab').forEach(b => {
+      const isAct = b.getAttribute('data-subtab') === target;
+      b.classList.toggle('active', isAct);
+      b.classList.toggle('bg-dark-surface-container-high', isAct);
+      b.classList.toggle('text-dark-on-surface', isAct);
+      b.classList.toggle('text-dark-on-surface-variant', !isAct);
     });
 
     if (target === 'accounts' && typeof loadAdminAccountsList === 'function') {
@@ -599,8 +605,13 @@
         const unreadIds = getUnreadAdminNotifIds(res.logs);
         renderAdminNotifList(res.logs, unreadIds);
         const dot = document.getElementById('adminNotifDot');
+        const unreadCount = unreadIds.size;
+        const sideBadge = document.getElementById('sidebarNotifCount');
+        if (sideBadge) sideBadge.innerText = String(unreadCount);
+        appState.cachedAdminLogs = res.logs;
+        if (typeof renderNotifikasiFeed === 'function') renderNotifikasiFeed(res.logs, 'ALL');
         if (dot) {
-          dot.style.display = unreadIds.size > 0 ? 'block' : 'none';
+          dot.style.display = unreadCount > 0 ? 'block' : 'none';
         }
         updateMarkReadButtonUI(unreadIds.size > 0);
       })
@@ -840,7 +851,7 @@
         return {
           label: 'Donasi',
           bg: 'rgba(34,197,94,0.14)',
-          color: '#22C55E',
+          color: '#D4D4D4',
           icon: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>',
         };
       }
@@ -853,7 +864,7 @@
     };
 
     const avatarBg = (name) => {
-      const colors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#0EA5E9'];
+      const colors = ['#DAF1DE', '#8EB69B', '#235347', '#163832', '#A3A3A3', '#525252'];
       const code = String(name || 'T').charCodeAt(0) || 0;
       return colors[code % colors.length];
     };
@@ -866,7 +877,7 @@
       const ipText = escapeHtml(l.ip && l.ip !== '-' ? l.ip : '-');
       const hasDur = l.duration && l.duration !== '-' && l.duration !== "'-";
       const durBadge = hasDur
-        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:${l.duration === 'Aktif' ? 'rgba(34,197,94,0.14)' : 'rgba(148,163,184,0.14)'}; color:${l.duration === 'Aktif' ? '#22C55E' : 'var(--text-main)'};">${escapeHtml(l.duration)}</span>`
+        ? `<span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:${l.duration === 'Aktif' ? 'rgba(34,197,94,0.14)' : 'rgba(148,163,184,0.14)'}; color:${l.duration === 'Aktif' ? '#D4D4D4' : 'var(--text-main)'};">${escapeHtml(l.duration)}</span>`
         : '<span style="color:var(--text-muted); font-size:12px;">—</span>';
       return `
         <tr>
@@ -937,8 +948,12 @@
   let pendingGlobalMode = 'all';
 
   function initGlobalFilterState() {
+    const currentYm = getLocalTodayYmd().slice(0, 7);
     if (!appState.globalFilter || !['all', 'date', 'month', 'year'].includes(appState.globalFilter.mode)) {
-      appState.globalFilter = { mode: 'all', value: '' };
+      appState.globalFilter = { mode: 'month', value: currentYm };
+    }
+    if (appState.globalFilter.mode === 'month' && !appState.globalFilter.value) {
+      appState.globalFilter.value = currentYm;
     }
     pendingGlobalMode = appState.globalFilter.mode;
     syncGlobalFilterInputs();
@@ -1113,7 +1128,7 @@
       wwcdColor: '#FDBA74',
       pillIntiBg: '#17446B',
       pillIntiText: '#FFFFFF',
-      pillIntiBorder: '#5499C8',
+      pillIntiBorder: '#A3A3A3',
       pillCadBg: '#163049',
       pillCadText: '#D8EEFF',
       pillCadBorder: '#47769E',
@@ -1213,7 +1228,7 @@
     // Normalisasi alias halaman
     if (pageId === 'settings') pageId = 'admin';
 
-    const validPages = ['dashboard', 'calendar', 'leaderboard', 'myteam', 'matches', 'teams', 'contact', 'admin'];
+    const validPages = ['dashboard', 'notifikasi', 'calendar', 'leaderboard', 'myteam', 'matches', 'teams', 'contact', 'admin', 'donate'];
     if (!validPages.includes(pageId)) pageId = 'dashboard';
 
     // Proteksi Route Mode Viewer/Tamu: hanya izinkan 5 menu publik
@@ -1266,6 +1281,7 @@
     // 2. Perbarui teks breadcrumb
     const tabNames = {
       'dashboard': 'Dashboard',
+      'notifikasi': 'Notifikasi',
       'calendar': 'Matrix Kalender',
       'leaderboard': 'Klasemen Tim',
       'matches': 'Riwayat Ronde',
@@ -1273,7 +1289,8 @@
       'teams': 'Database & Roster',
       'admin': 'Pengaturan Admin',
       'settings': 'Pengaturan Admin',
-      'contact': 'Contact Us'
+      'contact': 'Contact Us',
+      'donate': 'Donasi Kopi'
     };
     const bc = document.getElementById('breadcrumbCurrentPage');
     if (bc && tabNames[targetPageId]) {
@@ -1282,18 +1299,21 @@
 
     // 3. Tutup drawer menu mobile jika sedang terbuka
     const sidebar = document.getElementById('sidebarElement');
+    const backdrop = document.getElementById('sidebar-backdrop');
     if (sidebar) sidebar.classList.remove('open');
+    if (backdrop) backdrop.classList.add('hidden');
 
     // 4. Eksekusi transisi seketika & mulus (Bebas Lag & Tanpa Fake Loading)
     document.querySelectorAll('.tab-view-container').forEach(v => {
       if (v !== targetView) {
         v.style.display = 'none';
+        v.classList.add('hidden');
         v.classList.remove('page-transition-exit', 'page-transition-enter', 'page-active-fade');
       }
     });
 
-    targetView.style.display = 'block';
-    targetView.classList.remove('page-transition-enter');
+    targetView.classList.remove('hidden', 'page-transition-enter');
+    targetView.style.display = 'flex';
     targetView.classList.add('page-transition-enter');
 
     // Reset scroll ke puncak halaman
@@ -1344,7 +1364,7 @@
     exportCard.style.border = `1px solid ${palette.border}`;
     exportCard.style.padding = '32px 36px 36px 36px';
     exportCard.style.borderRadius = '16px';
-    exportCard.style.fontFamily = "'Plus Jakarta Sans', -apple-system, sans-serif";
+    exportCard.style.fontFamily = "'-apple-system, BlinkMacSystemFont, SF Pro Text', -apple-system, sans-serif";
     exportCard.style.boxSizing = 'border-box';
     exportCard.style.zIndex = '999999';
 
@@ -1678,9 +1698,173 @@
     }
   });
 
-  function toggleSidebarMenu() {
+  function toggleSidebarMenu(forceOpen) {
     const s = document.getElementById('sidebarElement');
-    if (s) s.classList.toggle('open');
+    const b = document.getElementById('sidebar-backdrop');
+    if (!s) return;
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !s.classList.contains('open');
+    s.classList.toggle('open', shouldOpen);
+    if (b) b.classList.toggle('hidden', !shouldOpen);
+  }
+
+  function switchLoginModalTab(mode) {
+    const tabGuest = document.getElementById('tabLoginGuest');
+    const tabAdmin = document.getElementById('tabLoginAdmin');
+    const panelGuest = document.getElementById('loginGuestPanel');
+    const panelAdmin = document.getElementById('loginAdminPanel');
+    const isAdmin = mode === 'admin';
+    if (tabGuest) {
+      tabGuest.classList.toggle('bg-dark-surface-container-high', !isAdmin);
+      tabGuest.classList.toggle('text-dark-on-surface', !isAdmin);
+      tabGuest.classList.toggle('text-dark-on-surface-variant', isAdmin);
+    }
+    if (tabAdmin) {
+      tabAdmin.classList.toggle('bg-dark-surface-container-high', isAdmin);
+      tabAdmin.classList.toggle('text-dark-on-surface', isAdmin);
+      tabAdmin.classList.toggle('text-dark-on-surface-variant', !isAdmin);
+    }
+    if (panelGuest) panelGuest.classList.toggle('hidden', isAdmin);
+    if (panelAdmin) {
+      panelAdmin.classList.toggle('hidden', !isAdmin);
+      panelAdmin.style.display = isAdmin ? 'flex' : 'none';
+    }
+  }
+
+  function filterDashboardStandings(keyword) {
+    const q = (keyword || '').toLowerCase().trim();
+    const tbody = document.getElementById('dashboardTableBody');
+    if (!tbody) return;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const text = (tr.textContent || '').toLowerCase();
+      tr.style.display = !q || text.includes(q) ? '' : 'none';
+    });
+  }
+
+  function filterStandings(keyword) {
+    const q = (keyword || '').toLowerCase().trim();
+    const tbody = document.getElementById('fullLeaderboardTableBody');
+    if (!tbody) return;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const text = (tr.textContent || '').toLowerCase();
+      tr.style.display = !q || text.includes(q) ? '' : 'none';
+    });
+  }
+
+  function filterRounds(keyword) {
+    const q = (keyword || '').toLowerCase().trim();
+    const tbody = document.getElementById('matchesHistoryTableBody');
+    if (!tbody) return;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const text = (tr.textContent || '').toLowerCase();
+      tr.style.display = !q || text.includes(q) ? '' : 'none';
+    });
+  }
+
+  function filterRosterTab(mode, btn) {
+    document.querySelectorAll('.roster-filter-tab').forEach(t => {
+      const isAct = t === btn;
+      t.classList.toggle('bg-dark-surface-container-high', isAct);
+      t.classList.toggle('text-dark-on-surface', isAct);
+      t.classList.toggle('text-dark-on-surface-variant', !isAct);
+    });
+    document.querySelectorAll('.team-roster-row').forEach(row => {
+      const hasCad = row.getAttribute('data-cadangan') === '1';
+      const wwcd = Number(row.getAttribute('data-wwcd') || 0);
+      let show = true;
+      if (mode === 'cadangan') show = hasCad;
+      else if (mode === 'wwcd') show = wwcd > 0;
+      row.style.display = show ? '' : 'none';
+    });
+  }
+
+  function selectNominal(amount, btn) {
+    const input = document.getElementById('donasi-nominal');
+    if (input) input.value = amount;
+    document.querySelectorAll('.nominal-btn').forEach(b => {
+      const isAct = b === btn;
+      b.classList.toggle('bg-dark-surface-container-high', isAct);
+      b.classList.toggle('border-dark-primary', isAct);
+      b.classList.toggle('text-dark-on-surface', isAct);
+      b.classList.toggle('bg-dark-surface-container-low', !isAct);
+      b.classList.toggle('border-dark-outline-variant', !isAct);
+      b.classList.toggle('text-dark-on-surface-variant', !isAct);
+    });
+  }
+
+  function submitDonationPage(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const statusEl = document.getElementById('donasi-status');
+    if (statusEl) statusEl.classList.remove('hidden');
+    const nominalEl = document.getElementById('donasi-nominal');
+    const pesanEl = document.getElementById('donasi-pesan');
+    sendClientActivityLog('DONATION_OPEN', {
+      actor: (pesanEl && pesanEl.value.trim()) ? pesanEl.value.trim() : 'Tamu',
+      amount: nominalEl ? nominalEl.value : '',
+      deviceHint: getClientDeviceHint()
+    });
+    showToast('Terima kasih atas dukungannya! Silakan scan QRIS di atas.', true);
+  }
+
+  function toggleThemeCircular(e) {
+    const applyFn = () => {
+      const isLight = document.documentElement.classList.toggle('theme-light');
+      const icon = document.getElementById('theme-toggle-icon');
+      if (icon) icon.textContent = isLight ? 'dark_mode' : 'light_mode';
+      try { localStorage.setItem('pubg-arena-theme', isLight ? 'light' : 'dark'); } catch (err) {}
+    };
+    if (!document.startViewTransition) return applyFn();
+    document.documentElement.dataset.themeSwitching = '1';
+    const x = e ? e.clientX : window.innerWidth - 40;
+    const y = e ? e.clientY : 32;
+    const vt = document.startViewTransition(applyFn);
+    vt.ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(150% at ${x}px ${y}px)`] },
+        { duration: 650, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' }
+      );
+    });
+    vt.finished.finally(() => { delete document.documentElement.dataset.themeSwitching; });
+  }
+
+  function initDesign2Effects() {
+    try {
+      if (localStorage.getItem('pubg-arena-theme') === 'light') {
+        document.documentElement.classList.add('theme-light');
+        const icon = document.getElementById('theme-toggle-icon');
+        if (icon) icon.textContent = 'dark_mode';
+      }
+    } catch (e) {}
+
+    const spotlight = document.getElementById('mouse-spotlight');
+    if (spotlight && !spotlight.dataset.bound) {
+      spotlight.dataset.bound = '1';
+      let rafId = null;
+      let mx = window.innerWidth * 0.5;
+      let my = window.innerHeight * 0.35;
+      window.addEventListener('mousemove', (ev) => {
+        mx = ev.clientX;
+        my = ev.clientY;
+        if (!rafId) {
+          rafId = requestAnimationFrame(() => {
+            spotlight.style.background = `radial-gradient(420px circle at ${mx}px ${my}px, rgba(255, 255, 255, 0.045), transparent 70%)`;
+            rafId = null;
+          });
+        }
+      }, { passive: true });
+    }
+
+    const ambient = document.getElementById('ambient-fx');
+    if (ambient && !ambient.dataset.particles) {
+      ambient.dataset.particles = '1';
+      for (let i = 0; i < 18; i++) {
+        const p = document.createElement('span');
+        p.className = 'ambient-particle';
+        p.style.left = ((i * 19 + 7) % 97) + '%';
+        p.style.top = ((i * 23 + 11) % 95) + '%';
+        p.style.animationDelay = `-${(i * 0.35).toFixed(2)}s`;
+        ambient.appendChild(p);
+      }
+    }
   }
 
   // ========================================================================
@@ -2248,41 +2432,38 @@
 
     // Update Top 1, 2, 3 Klasemen di Dashboard (Hanya Tim Resmi, Bebas Tim Tambahan)
     const lb = sortLeaderboardRows(res.leaderboard || [], 'totalPoints');
-    const p1Name = document.getElementById('podiumRank1Name');
-    const p1Stats = document.getElementById('podiumRank1Stats');
-    const p2Name = document.getElementById('podiumRank2Name');
-    const p2Stats = document.getElementById('podiumRank2Stats');
-    const p3Name = document.getElementById('podiumRank3Name');
-    const p3Stats = document.getElementById('podiumRank3Stats');
+    const fillPodiumCard = (idx, row) => {
+      const n = idx + 1;
+      const elName = document.getElementById(`podiumRank${n}Name`);
+      const elStats = document.getElementById(`podiumRank${n}Stats`);
+      const elWwcd = document.getElementById(`podiumRank${n}Wwcd`);
+      const elAvatar = document.getElementById(`podiumRank${n}Avatar`);
+      const elMatch = document.getElementById(`podiumRank${n}Match`);
+      const elWr = document.getElementById(`podiumRank${n}Wr`);
+      const elTotal = document.getElementById(`podiumRank${n}Total`);
+      if (row) {
+        const initials = String(row.teamName || 'TM').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        if (elName) elName.innerText = row.teamName;
+        if (elStats) elStats.innerText = `${row.matchesPlayed || 0} Ronde`;
+        if (elWwcd) elWwcd.innerText = `${row.chickenCount || 0}x WWCD`;
+        if (elAvatar) elAvatar.innerText = initials;
+        if (elMatch) elMatch.innerText = String(row.matchesPlayed || 0);
+        if (elWr) elWr.innerText = `${row.winRate || 0}%`;
+        if (elTotal) elTotal.innerText = String(row.totalPoints || 0);
+      } else {
+        if (elName) elName.innerText = '-';
+        if (elStats) elStats.innerText = '0 Ronde';
+        if (elWwcd) elWwcd.innerText = '0x WWCD';
+        if (elAvatar) elAvatar.innerText = '-';
+        if (elMatch) elMatch.innerText = '0';
+        if (elWr) elWr.innerText = '0%';
+        if (elTotal) elTotal.innerText = '0';
+      }
+    };
+    fillPodiumCard(0, lb[0]);
+    fillPodiumCard(1, lb[1]);
+    fillPodiumCard(2, lb[2]);
     const pMatchSummary = document.getElementById('podiumMatchSummary');
-
-    if (p1Name) {
-      if (lb[0]) {
-        p1Name.innerText = lb[0].teamName;
-        if (p1Stats) p1Stats.innerText = `${lb[0].totalPoints} Poin • ${lb[0].chickenCount} WWCD (${lb[0].winRate}% WR)`;
-      } else {
-        p1Name.innerText = '-';
-        if (p1Stats) p1Stats.innerText = '0 Poin • 0 WWCD (0% WR)';
-      }
-    }
-    if (p2Name) {
-      if (lb[1]) {
-        p2Name.innerText = lb[1].teamName;
-        if (p2Stats) p2Stats.innerText = `${lb[1].totalPoints} Poin • ${lb[1].chickenCount} WWCD (${lb[1].winRate}% WR)`;
-      } else {
-        p2Name.innerText = '-';
-        if (p2Stats) p2Stats.innerText = '0 Poin • 0 WWCD (0% WR)';
-      }
-    }
-    if (p3Name) {
-      if (lb[2]) {
-        p3Name.innerText = lb[2].teamName;
-        if (p3Stats) p3Stats.innerText = `${lb[2].totalPoints} Poin • ${lb[2].chickenCount} WWCD (${lb[2].winRate}% WR)`;
-      } else {
-        p3Name.innerText = '-';
-        if (p3Stats) p3Stats.innerText = '0 Poin • 0 WWCD (0% WR)';
-      }
-    }
 
     const sum = res.summary || {};
     const elTotMatches = document.getElementById('statTotalMatches');
@@ -2354,6 +2535,8 @@
   function renderDashboardTeamPointsChart(leaderboard, trendData) {
     const canvas = document.getElementById('dashboardTeamPointsChart');
     if (!canvas) return;
+    if (!leaderboard && appState.data) leaderboard = appState.data.leaderboard || [];
+    if (!trendData && appState.data) trendData = appState.data.teamPointsTrend || null;
 
     const teamSel = document.getElementById('dashboardChartTeamFilter');
     const teamsList = Array.isArray(leaderboard) ? leaderboard : [];
@@ -2383,7 +2566,7 @@
     if (teamsList.length === 0 || !hasMatches) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.font = '13px Plus Jakarta Sans, sans-serif';
+      ctx.font = '13px -apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif';
       ctx.fillStyle = '#94A3B8';
       ctx.textAlign = 'center';
       ctx.fillText('Belum ada data match untuk menampilkan tren perolehan poin.', canvas.width / 2, 145);
@@ -2392,25 +2575,23 @@
 
     const activeTheme = document.documentElement.getAttribute('data-theme') || appState.theme || 'amoled';
     const isLight = activeTheme === 'light';
-    const gridColor = isLight ? 'rgba(15, 23, 42, 0.07)' : 'rgba(142, 216, 248, 0.09)';
-    const tickColor = isLight ? '#64748B' : '#94B8D4';
-    const legendColor = isLight ? '#0F172A' : '#E2F1FF';
-    const tooltipBg = isLight ? '#1E293B' : 'rgba(6, 14, 23, 0.96)';
-    const pointStroke = isLight ? '#FFFFFF' : (activeTheme === 'dark' ? '#102B46' : '#060E17');
+    const gridColor = isLight ? 'rgba(10, 10, 10, 0.08)' : 'rgba(250, 250, 250, 0.08)';
+    const tickColor = isLight ? '#525252' : '#A3A3A3';
+    const legendColor = isLight ? '#0A0A0A' : '#FAFAFA';
+    const tooltipBg = isLight ? '#FFFFFF' : '#171717';
+    const pointStroke = isLight ? '#FFFFFF' : '#000000';
 
     if (typeof Chart === 'undefined') return;
 
     const palette = [
-      { line: '#22C55E', top: 'rgba(34, 197, 94, 0.28)', bottom: 'rgba(34, 197, 94, 0.00)' },
-      { line: '#EF4444', top: 'rgba(239, 68, 68, 0.24)', bottom: 'rgba(239, 68, 68, 0.00)' },
-      { line: '#38BDF8', top: 'rgba(56, 189, 248, 0.24)', bottom: 'rgba(56, 189, 248, 0.00)' },
-      { line: '#F59E0B', top: 'rgba(245, 158, 11, 0.22)', bottom: 'rgba(245, 158, 11, 0.00)' },
-      { line: '#A78BFA', top: 'rgba(167, 139, 250, 0.22)', bottom: 'rgba(167, 139, 250, 0.00)' },
-      { line: '#EC4899', top: 'rgba(236, 72, 153, 0.20)', bottom: 'rgba(236, 72, 153, 0.00)' },
-      { line: '#14B8A6', top: 'rgba(20, 184, 166, 0.20)', bottom: 'rgba(20, 184, 166, 0.00)' },
-      { line: '#FB923C', top: 'rgba(251, 146, 60, 0.20)', bottom: 'rgba(251, 146, 60, 0.00)' },
-      { line: '#60A5FA', top: 'rgba(96, 165, 250, 0.18)', bottom: 'rgba(96, 165, 250, 0.00)' },
-      { line: '#34D399', top: 'rgba(52, 211, 153, 0.18)', bottom: 'rgba(52, 211, 153, 0.00)' },
+      { line: '#DAF1DE', top: 'rgba(218, 241, 222, 0.20)', bottom: 'rgba(218, 241, 222, 0.00)' },
+      { line: '#8EB69B', top: 'rgba(142, 182, 155, 0.20)', bottom: 'rgba(142, 182, 155, 0.00)' },
+      { line: '#235347', top: 'rgba(35, 83, 71, 0.28)', bottom: 'rgba(35, 83, 71, 0.00)' },
+      { line: '#163832', top: 'rgba(22, 56, 50, 0.32)', bottom: 'rgba(22, 56, 50, 0.00)' },
+      { line: '#0B2B26', top: 'rgba(11, 43, 38, 0.32)', bottom: 'rgba(11, 43, 38, 0.00)' },
+      { line: '#051F20', top: 'rgba(5, 31, 32, 0.34)', bottom: 'rgba(5, 31, 32, 0.00)' },
+      { line: '#A8CBB3', top: 'rgba(168, 203, 179, 0.16)', bottom: 'rgba(168, 203, 179, 0.00)' },
+      { line: '#4E7B6A', top: 'rgba(78, 123, 106, 0.18)', bottom: 'rgba(78, 123, 106, 0.00)' },
     ];
 
     const ctx = canvas.getContext('2d');
@@ -2436,16 +2617,15 @@
         data: seriesData,
         borderColor: pal.line,
         backgroundColor: createChartAreaGradient(ctx, pal.top, pal.bottom),
-        borderWidth: (selectedTeam !== 'ALL' || idx < 3) ? 2.6 : 2,
-        tension: 0.44,
-        cubicInterpolationMode: 'monotone',
+        borderWidth: 2,
+        tension: 0,
         fill: true,
         pointRadius: 0,
-        pointHoverRadius: 5,
+        pointHoverRadius: 4.5,
         pointHitRadius: 12,
-        pointBackgroundColor: pal.line,
-        pointBorderColor: pointStroke,
-        pointBorderWidth: 2,
+        pointBackgroundColor: '#FAFAFA',
+        pointBorderColor: pal.line,
+        pointBorderWidth: 2.5,
         hidden: selectedTeam === 'ALL' ? idx >= 8 : false,
         _matchPoints: t.matchPoints,
       };
@@ -2471,15 +2651,19 @@
               pointStyle: 'line',
               boxWidth: 16,
               padding: 14,
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '600' },
+              font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif', size: 11, weight: '400' },
             },
           },
           tooltip: {
-            backgroundColor: tooltipBg,
-            titleColor: '#F8FAFC',
-            bodyColor: '#E2E8F0',
+            backgroundColor: isLight ? '#181A20' : '#171717',
+            borderColor: '#262626',
+            borderWidth: 1,
+            titleColor: '#FAFAFA',
+            bodyColor: '#D4D6DF',
+            titleFont: { family: '"-apple-system, BlinkMacSystemFont, SF Pro Text", sans-serif', size: 12, weight: '400' },
+            bodyFont: { family: '"SF Mono", ui-monospace, Menlo, monospace', size: 11, weight: '400' },
             padding: 10,
-            cornerRadius: 8,
+            cornerRadius: 6,
             displayColors: true,
             callbacks: {
               title: (items) => {
@@ -2509,7 +2693,7 @@
             border: { display: false },
             ticks: {
               color: tickColor,
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11, weight: '500' },
+              font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif', size: 11, weight: '400' },
               maxRotation: 0,
             },
           },
@@ -2521,7 +2705,7 @@
               color: tickColor,
               precision: 0,
               padding: 8,
-              font: { family: 'Plus Jakarta Sans, sans-serif', size: 11 },
+              font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif', size: 11 },
             },
           },
         },
@@ -2529,92 +2713,177 @@
     });
   }
 
+  function buildTeamSparklineSvg(teamName, idx) {
+    const trend = appState.data && appState.data.teamPointsTrend;
+    let pts = [0, 2, 4, 3, 6, 8];
+    if (trend && Array.isArray(trend.teams)) {
+      const found = trend.teams.find(t => String(t.teamName || '').toLowerCase() === String(teamName || '').toLowerCase());
+      if (found && Array.isArray(found.cumulativePoints) && found.cumulativePoints.length > 0) {
+        pts = found.cumulativePoints.slice(-11);
+      }
+    }
+    if (pts.length === 1) pts = [0, pts[0]];
+    const maxVal = Math.max(1, ...pts);
+    const minVal = Math.min(0, ...pts);
+    const span = Math.max(1, maxVal - minVal);
+    const w = 102;
+    const coords = pts.map((v, i) => {
+      const x = Math.round(4 + (i / Math.max(1, pts.length - 1)) * w);
+      const y = Math.round(26 - ((v - minVal) / span) * 20);
+      return `${x},${y}`;
+    });
+    const lastX = 4 + w;
+    const polyPoints = coords.join(' ');
+    const areaPoints = `4,28 ${polyPoints} ${lastX},28`;
+    const gid = `spark-${idx}-${String(teamName || '').replace(/[^a-z0-9]/gi, '')}`;
+    return `<svg viewBox="0 0 112 32" class="w-28 h-8 mx-auto" role="img" aria-label="Tren poin ${escapeHtml(teamName)}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8EB69B" stop-opacity="0.35"/><stop offset="100%" stop-color="#235347" stop-opacity="0"/></linearGradient></defs><polygon fill="url(#${gid})" points="${areaPoints}"/><polyline fill="none" stroke="#8EB69B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}"/></svg>`;
+  }
+
+  function renderNotifikasiFeed(logs, cat) {
+    const box = document.getElementById('notifikasiFeedList');
+    if (!box) return;
+    const list = (logs || []).filter(l => !cat || cat === 'ALL' || String(l.category || '').toUpperCase() === cat);
+    if (list.length === 0) {
+      box.innerHTML = '<tr><td colspan="5" class="py-5 text-center text-dark-on-surface-variant font-body text-body-sm">Belum ada log notifikasi pada kategori ini.</td></tr>';
+      return;
+    }
+    box.innerHTML = list.slice(0, 40).map(l => {
+      const catUpper = String(l.category || 'SYSTEM').toUpperCase();
+      const badgeCls = catUpper === 'CHANGE' ? 'bg-tag-purple-container text-on-tag-purple-container' : (catUpper === 'DONATION' ? 'bg-success-container text-on-success-container' : 'bg-info-container text-on-info-container');
+      const actorDevice = [l.actor || 'Sistem', l.device].filter(Boolean).join(' · ');
+      const ipDur = [l.ip || '-', l.duration || ''].filter(Boolean).join(' · ');
+      const detailText = l.detail ? ` — ${l.detail}` : '';
+      return `<tr class="hover:bg-dark-surface-container-high transition duration-state-change">
+        <td class="py-2 px-3 font-mono text-mono-sm text-dark-on-surface-variant whitespace-nowrap">${escapeHtml(l.timestamp || '-')}</td>
+        <td class="py-2 px-3 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded-sm ${badgeCls} font-label text-label-sm">${escapeHtml(catUpper)}</span></td>
+        <td class="py-2 px-3 font-body text-body-sm text-dark-on-surface whitespace-nowrap">${escapeHtml(actorDevice)}</td>
+        <td class="py-2 px-3 font-body text-body-sm text-dark-on-surface">${escapeHtml((l.action || '-') + detailText)}</td>
+        <td class="py-2 px-3 font-mono text-mono-sm text-dark-on-surface-variant whitespace-nowrap">${escapeHtml(ipDur)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function filterNotifView(cat, btn) {
+    document.querySelectorAll('.notif-view-tab').forEach(b => {
+      const isAct = b === btn;
+      b.classList.toggle('bg-dark-surface-container-high', isAct);
+      b.classList.toggle('text-dark-on-surface', isAct);
+      b.classList.toggle('text-dark-on-surface-variant', !isAct);
+    });
+    const logs = appState.cachedAdminLogs || [];
+    renderNotifikasiFeed(logs, cat);
+  }
+
   function renderLeaderboardTables(leaderboard) {
     const dashBody = document.getElementById('dashboardTableBody');
     const fullBody = document.getElementById('fullLeaderboardTableBody');
 
-    // Saring hanya tim resmi (Kecualikan Team Tambahan A s/d H dari tampilan Dashboard dan Klasemen Tim)
     const sorted = sortLeaderboardRows(leaderboard, appState.sortField);
+    const totalMatchesCount = (appState.data && Array.isArray(appState.data.matches)) ? appState.data.matches.length : 0;
+    const latestMatch = totalMatchesCount > 0
+      ? [...appState.data.matches].sort((a, b) => (Number(b.matchKe) || 0) - (Number(a.matchKe) || 0))[0]
+      : null;
+    const lastRoundDate = latestMatch ? (latestMatch.date || `R#${latestMatch.matchKe}`) : '-';
 
     if (sorted.length === 0) {
-      const emptyRow = `<tr><td colspan="9" style="text-align:center; padding:20px; color:var(--text-muted);">Tidak ada pertandingan untuk periode ini.</td></tr>`;
-      if (dashBody) dashBody.innerHTML = emptyRow;
-      if (fullBody) fullBody.innerHTML = emptyRow;
+      if (dashBody) dashBody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-dark-on-surface-variant">Tidak ada pertandingan untuk periode ini.</td></tr>`;
+      if (fullBody) fullBody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-dark-on-surface-variant">Tidak ada pertandingan untuk periode ini.</td></tr>`;
       return;
+    }
+
+    const avatarColors = [
+      'bg-info-container text-on-info-container',
+      'bg-tag-purple-container text-on-tag-purple-container',
+      'bg-success-container text-on-success-container',
+      'bg-danger-container text-on-danger-container'
+    ];
+
+    if (dashBody) {
+      dashBody.innerHTML = sorted.map((t, idx) => {
+        const initials = String(t.teamName || 'TM').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        const avCls = avatarColors[idx % avatarColors.length];
+        const rankNum = idx + 1;
+        const rankCls = rankNum === 1 ? 'bg-[var(--c-emerald-bg)] text-[var(--c-emerald-text)] border border-[var(--c-emerald-border)]' : 'bg-dark-surface-container-high text-dark-on-surface-variant';
+        const todayPts = t.todayPoints || 0;
+        const ptsText = todayPts > 0 ? `+${todayPts} Poin` : `${todayPts} Poin`;
+        const ptsCls = todayPts > 0 ? 'text-[var(--c-emerald-sub)]' : 'text-dark-on-surface-variant';
+        const spark = buildTeamSparklineSvg(t.teamName, idx);
+        return `<tr class="hover:bg-dark-surface-container-high transition duration-state-change">
+          <td class="py-3 px-4"><span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t.teamName)}</span></td>
+          <td class="py-3 px-4 text-center"><span class="inline-flex items-center px-2 py-0.5 rounded-sm ${rankCls} font-mono text-mono-sm tabular-nums">#${rankNum}</span></td>
+          <td class="py-3 px-4 text-center">${spark}</td>
+          <td class="py-3 px-4 text-center"><span class="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-[var(--c-emerald-bg)] text-[var(--c-emerald-text)] border border-[var(--c-emerald-border)] font-label text-label-sm">${t.chickenCount} WWCD</span></td>
+          <td class="py-3 px-4 text-center font-mono text-mono-sm ${ptsCls} tabular-nums">${ptsText}</td>
+          <td class="py-3 px-4 text-center font-title text-title-md text-dark-on-surface tabular-nums">${t.totalPoints}</td>
+          <td class="py-3 px-4 text-center font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${escapeHtml(lastRoundDate)}</td>
+        </tr>`;
+      }).join('');
     }
 
     const rowsHtml = sorted.map((t, idx) => {
       const rankNum = idx + 1;
-      let rankColorClass = '';
-      if (rankNum === 1) rankColorClass = 'rank-top1';
-      else if (rankNum === 2) rankColorClass = 'rank-top2';
-      else if (rankNum === 3) rankColorClass = 'rank-top3';
-
-      const diff = t.rankDiff || 0;
-      let trendClass = 'same';
-      let trendIcon = '<svg viewBox="0 0 256 256" width="12" height="12" fill="currentColor" style="display:inline-block; vertical-align:middle;"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"/></svg>';
-      let trendTooltip = 'Peringkat tidak berubah';
-
-      if (diff > 0) {
-        trendClass = 'up';
-        trendIcon = '▲';
-        trendTooltip = 'Naik ' + diff + ' peringkat dibanding sesi sebelumnya';
-      } else if (diff < 0) {
-        trendClass = 'down';
-        trendIcon = '▼';
-        trendTooltip = 'Turun ' + Math.abs(diff) + ' peringkat dibanding sesi sebelumnya';
-      }
-
+      const rankStr = `#${String(rankNum).padStart(2, '0')}`;
+      const rankCls = rankNum === 1 ? 'text-[var(--c-emerald-text)]' : 'text-dark-on-surface-variant';
+      const totalCls = rankNum === 1 ? 'text-[var(--c-emerald-text)]' : 'text-dark-on-surface';
       const todayPts = t.todayPoints || 0;
-      const ptsClass = todayPts > 0 ? 'positive' : 'neutral';
-      const ptsSign = todayPts > 0 ? '+' : '';
+      const ptsBadge = todayPts > 0
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-[var(--c-emerald-bg)] text-[var(--c-emerald-text)] border border-[var(--c-emerald-border)] font-mono text-mono-sm tabular-nums">+${todayPts} Pts</span>`
+        : `<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">0 Pts</span>`;
+
+      const penPts = Number(t.penaltyPoints || 0);
+      const penCell = penPts > 0
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-[var(--c-emerald-bg-low)] text-[var(--c-emerald-sub)] border border-[var(--c-emerald-border)] font-mono text-mono-sm tabular-nums">-${penPts}</span>`
+        : `<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">0</span>`;
 
       return `
-        <tr>
-          <td style="white-space: nowrap;">
-            <div class="rank-cell-wrapper">
-              <span class="rank-number ${rankColorClass}">${rankNum}</span>
-              <span class="rank-trend-pill ${trendClass}" title="${trendTooltip}">${trendIcon}</span>
-            </div>
-          </td>
-          <td><strong>${t.teamName}</strong></td>
-          <td style="text-align:center;">${t.matchesPlayed}</td>
-          <td style="text-align:center; color: #EA580C; font-weight:800;">${t.chickenCount}</td>
-          <td style="text-align:center; color: #475569;">${t.top2Count}</td>
-          <td style="text-align:center; color: #B45309;">${t.top3Count}</td>
-          <td style="text-align:center;">
-            <span class="point-capsule">${t.totalPoints} Poin</span>
-          </td>
-          <td style="text-align:center; font-weight:700;">${t.winRate}%</td>
-          <td style="text-align:center;">
-            <span class="daily-point-pill ${ptsClass}">${ptsSign}${todayPts} Pts</span>
-          </td>
+        <tr class="hover:bg-dark-surface-container-high transition duration-state-change">
+          <td class="py-3 px-4 text-center font-mono text-mono-sm ${rankCls} tabular-nums">${rankStr}</td>
+          <td class="py-3 px-4 font-body text-body-md text-dark-on-surface">${escapeHtml(t.teamName)}</td>
+          <td class="py-3 px-4 text-center font-body text-body-md text-dark-on-surface tabular-nums">${t.matchesPlayed}</td>
+          <td class="py-3 px-4 text-center font-body text-body-md text-[var(--c-emerald-sub)] tabular-nums">${t.chickenCount}</td>
+          <td class="py-3 px-4 text-center font-body text-body-md text-dark-on-surface-variant tabular-nums">${t.top2Count}</td>
+          <td class="py-3 px-4 text-center font-body text-body-md text-dark-on-surface-variant tabular-nums">${t.top3Count}</td>
+          <td class="py-3 px-4 text-center">${penCell}</td>
+          <td class="py-3 px-4 text-center font-title text-title-md ${totalCls} tabular-nums">${t.totalPoints}</td>
+          <td class="py-3 px-4 text-center font-body text-body-sm text-dark-on-surface-variant tabular-nums">${t.winRate}%</td>
+          <td class="py-3 px-4 text-center">${ptsBadge}</td>
         </tr>
       `;
     }).join('');
 
-    if (dashBody) dashBody.innerHTML = rowsHtml;
     if (fullBody) fullBody.innerHTML = rowsHtml;
   }
 
   function renderMatchesTable(matches) {
     const tbody = document.getElementById('matchesHistoryTableBody');
+    const kpiTotal = document.getElementById('kpiMatchesTotal');
+    const kpiTop = document.getElementById('kpiMatchesTopWwcd');
+    const kpiTeams = document.getElementById('kpiMatchesTeams');
+    if (kpiTotal) kpiTotal.innerText = String((matches || []).length);
+    if (kpiTeams && appState.data && Array.isArray(appState.data.teams)) {
+      kpiTeams.innerText = String(appState.data.teams.length);
+    }
+    if (kpiTop && appState.data && Array.isArray(appState.data.leaderboard) && appState.data.leaderboard.length > 0) {
+      const topW = [...appState.data.leaderboard].sort((a, b) => (b.chickenCount || 0) - (a.chickenCount || 0))[0];
+      kpiTop.innerText = topW ? `${topW.teamName} (${topW.chickenCount})` : '-';
+    }
     if (!tbody) return;
 
     if (!matches || matches.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">Belum ada riwayat ronde.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-dark-on-surface-variant">Belum ada riwayat ronde.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = matches.map(m => {
       return `
-        <tr>
-          <td><strong>Match ${m.matchKe}</strong></td>
-          <td>${m.date}</td>
-          <td style="color:var(--primary); font-weight:700;"><span class="ph-match-badge rank-1"><svg viewBox="0 0 256 256" width="12" height="12" fill="currentColor"><path d="M245.43,89.59a16,16,0,0,0-17.07-3.13L184.28,107,143.52,38.83a16,16,0,0,0-27.46,0L75.3,107,31.22,86.46A16,16,0,0,0,9.15,105.74L35.43,200.4A16,16,0,0,0,50.8,212H208.78a16,16,0,0,0,15.37-11.6l26.28-94.66A16,16,0,0,0,245.43,89.59ZM208.78,196H50.8L28.25,114.77l47.16,22a8,8,0,0,0,10.65-3.61l43.72-73,43.72,73a8,8,0,0,0,10.65,3.61l47.16-22Z"/></svg> WWCD</span> ${m.chickenTeam} (+3 Pts)</td>
-          <td><span class="ph-match-badge rank-2">#2</span> ${m.top2Team} (+2 Pts)</td>
-          <td><span class="ph-match-badge rank-3">#3</span> ${m.top3Team} (+1 Pt)</td>
-          <td style="text-align:center;">${m.totalTeams} Tim</td>
+        <tr class="hover:bg-dark-surface-container-high transition duration-state-change">
+          <td class="py-3 px-4 font-mono text-mono-sm text-dark-on-surface tabular-nums">R#${m.matchKe}</td>
+          <td class="py-3 px-4 font-body text-body-sm text-dark-on-surface-variant tabular-nums">${escapeHtml(m.date || '-')}</td>
+          <td class="py-3 px-4 font-body text-body-md text-dark-on-surface"><span class="ph-match-badge rank-1">WWCD</span> ${escapeHtml(m.chickenTeam || '-')} <span class="text-dark-on-surface-variant text-label-sm">(+3)</span></td>
+          <td class="py-3 px-4 font-body text-body-sm text-dark-on-surface-variant"><span class="ph-match-badge rank-2">#2</span> ${escapeHtml(m.top2Team || '-')}</td>
+          <td class="py-3 px-4 font-body text-body-sm text-dark-on-surface-variant"><span class="ph-match-badge rank-3">#3</span> ${escapeHtml(m.top3Team || '-')}</td>
+          <td class="py-3 px-4 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums">${m.totalTeams || 0} Tim</td>
+          <td class="py-3 px-4 text-center"><span class="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-[var(--c-emerald-bg)] text-[var(--c-emerald-text)] border border-[var(--c-emerald-border)] font-label text-label-sm">Terverifikasi</span></td>
         </tr>
       `;
     }).join('');
@@ -2628,6 +2897,19 @@
     cachedTeamsData = (teams || []).filter(t => !isAdditionalTeam(t.teamName));
     cachedLeaderboardData = (leaderboard || []).filter(l => !isAdditionalTeam(l.teamName));
 
+    const kpiTeams = document.getElementById('kpiRosterTeams');
+    const kpiCore = document.getElementById('kpiRosterCore');
+    const kpiSubs = document.getElementById('kpiRosterSubs');
+    if (kpiTeams) kpiTeams.innerText = String(cachedTeamsData.length);
+    if (kpiCore) {
+      const coreCount = cachedTeamsData.reduce((acc, t) => acc + (t.inti || []).filter(p => p && p !== '-').length, 0);
+      kpiCore.innerText = String(coreCount);
+    }
+    if (kpiSubs) {
+      const subCount = cachedTeamsData.reduce((acc, t) => acc + (t.cadangan || []).filter(p => p && p !== '-').length, 0);
+      kpiSubs.innerText = String(subCount);
+    }
+
     const tbody = document.getElementById('teamsTableBody');
     if (!tbody) return;
 
@@ -2639,7 +2921,7 @@
     const isAdmin = isAdminSession();
 
     if (cachedTeamsData.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada tim terdaftar di database.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada tim terdaftar di database.</td></tr>';
       return;
     }
 
@@ -2656,7 +2938,7 @@
         : '<span style="color:var(--text-muted); font-size:11.5px;">-</span>';
 
       return `
-        <tr class="team-roster-row" data-team="${t.teamName.toLowerCase()}" data-players="${[...intiList, ...cadList].join(' ').toLowerCase()}">
+        <tr class="team-roster-row" data-cadangan="${cadList.length > 0 ? '1' : '0'}" data-wwcd="${stat.chickenCount || 0}" data-team="${t.teamName.toLowerCase()}" data-players="${[...intiList, ...cadList].join(' ').toLowerCase()}">
           <td style="text-align: center; color: var(--text-muted); font-size: 12px; font-weight: 700;">${idx + 1}</td>
           <td>
             <div style="font-weight: 800; font-size: 14px; color: var(--text-main); letter-spacing: -0.2px;">${t.teamName}</div>
@@ -2665,7 +2947,6 @@
           <td>${cadHtml}</td>
           <td style="text-align: center; font-weight: 600;">${stat.matchesPlayed}</td>
           <td style="text-align: center; font-weight: 800; color: var(--primary);">${stat.chickenCount}</td>
-          <td style="text-align: center;"><span class="point-capsule">${stat.totalPoints} Pts</span></td>
           <td style="text-align: center;">
             ${isAdmin 
               ? `<div class="team-actions-cluster">
@@ -2733,15 +3014,14 @@
       return opt;
     };
 
-    const chickenOptions = '<option value="">-- Pilih Tim Juara 1 (WWCD) --</option>' + buildGroupOptions();
     const optionalOptions = '<option value="">-- (Opsional) Tidak Ada / Kosong --</option>' + buildGroupOptions();
 
-    if (s1) s1.innerHTML = chickenOptions;
+    if (s1) s1.innerHTML = optionalOptions;
     if (s2) s2.innerHTML = optionalOptions;
     if (s3) s3.innerHTML = optionalOptions;
 
-    if (s1 && officialList[0]) s1.value = officialList[0].teamName;
-    if (s2) s2.value = (officialList[1] ? officialList[1].teamName : '');
+    if (s1) s1.value = '';
+    if (s2) s2.value = '';
     if (s3) s3.value = (officialList[2] ? officialList[2].teamName : '');
   }
 
@@ -2750,6 +3030,15 @@
   // Menghitung poin akumulasi seluruh match pada tiap tanggal
   // ========================================================================
   function renderCalendarMatrix(matrix) {
+    const kpiCalTeams = document.getElementById('kpiCalTeams');
+    const kpiCalMatches = document.getElementById('kpiCalMatches');
+    const kpiCalPeriod = document.getElementById('kpiCalPeriod');
+    if (kpiCalTeams && appState.data && Array.isArray(appState.data.teams)) kpiCalTeams.innerText = `${appState.data.teams.length} Tim`;
+    if (kpiCalMatches && appState.data && Array.isArray(appState.data.matches)) kpiCalMatches.innerText = `${appState.data.matches.length} Ronde`;
+    if (kpiCalPeriod) {
+      const lbl = document.getElementById('calendarCurrentMonthLabel');
+      kpiCalPeriod.innerText = lbl ? lbl.innerText : 'Aktif';
+    }
     if (!matrix) return;
 
     if (appState.calendarMonthMode === 'sync' && matrix.year && matrix.month) {
@@ -2790,7 +3079,7 @@
     // Isi Baris Tim & Poin Harian
     tbody.innerHTML = validRows.map(row => {
       let cellsHtml = `<td class="team-name-col">${row.teamName}</td>`;
-      row.dayCells.forEach(c => {
+      row.dayCells.forEach((c, cIdx) => {
         let pts = c.points || 0;
         let cClass = 'cal-cell-pts-none';
         if (pts >= 3) cClass = 'cal-cell-pts-3';
@@ -2798,8 +3087,10 @@
         else if (pts === 1) cClass = 'cal-cell-pts-1';
         else if (pts === 0 && (c.playedOnDay || c.hasMatchOnDay)) cClass = 'cal-cell-pts-0-match';
 
+        const isSun = matrix.daysHeader && matrix.daysHeader[cIdx] && matrix.daysHeader[cIdx].isSunday;
+        const sunCls = isSun ? ' cal-sun-header' : '';
         let displayVal = pts > 0 ? pts : ((c.playedOnDay || c.hasMatchOnDay) ? '0' : '-');
-        cellsHtml += `<td class="${cClass}">${displayVal}</td>`;
+        cellsHtml += `<td class="${cClass}${sunCls}">${displayVal}</td>`;
       });
       cellsHtml += `<td class="cal-total-col">${row.totalMonthPoints}</td>`;
       return `<tr>${cellsHtml}</tr>`;
@@ -2998,15 +3289,44 @@
     const filteredComparison = getFilteredPlayerComparison(myTeam, activeFilter);
     renderPlayerComparisonTable(filteredComparison);
 
+    // Render 4-Player Roster Cards (1:1 My Team Reference)
+    const cardsContainer = document.getElementById('myTeamPlayerCards');
+    if (cardsContainer && myTeam.playerSummaries) {
+      const summaries = Object.values(myTeam.playerSummaries);
+      const roleBadges = [
+        'bg-tag-purple-container text-on-tag-purple-container',
+        'bg-info-container text-on-info-container',
+        'bg-success-container text-on-success-container',
+        'bg-dark-surface-container-high text-dark-on-surface'
+      ];
+      cardsContainer.innerHTML = summaries.slice(0, 4).map((ps, idx) => `
+        <article onclick="selectPlayerForAnalytics('${escapeHtml(ps.playerName)}')" class="h-full rounded-lg bg-dark-surface-container border border-dark-outline-variant hover:border-dark-primary p-5 flex flex-col justify-between gap-4 cursor-pointer transition duration-state-change">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-sm ${roleBadges[idx % roleBadges.length]} font-label text-label-sm">Pemain #${idx + 1}</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${ps.matchesPlayed || 0} Match</span>
+          </div>
+          <div>
+            <h2 class="font-headline text-title-lg text-dark-on-surface truncate">${escapeHtml(ps.playerName)}</h2>
+            <p class="font-body text-body-sm text-dark-on-surface-variant">${ps.matchesPlayed || 0} Ronde Dimainkan</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-3 border-t border-dark-outline-variant">
+            <div><span class="font-label text-label-sm text-dark-on-surface-variant block">Kill</span><span class="font-title text-title-md text-dark-on-surface tabular-nums">${ps.totalKills || 0}</span></div>
+            <div><span class="font-label text-label-sm text-dark-on-surface-variant block">Assist</span><span class="font-title text-title-md text-dark-on-surface tabular-nums">${ps.totalAssists || 0}</span></div>
+            <div><span class="font-label text-label-sm text-dark-on-surface-variant block">DMG</span><span class="font-title text-title-md text-dark-on-surface tabular-nums">${ps.totalDamage || ps.avgDamage || 0}</span></div>
+          </div>
+        </article>
+      `).join('');
+    }
+
     // Render Tabel Ringkasan Roster
     const overviewBody = document.getElementById('myTeamRosterOverviewBody');
     if (overviewBody && myTeam.playerSummaries) {
       overviewBody.innerHTML = Object.values(myTeam.playerSummaries).map(ps => `
         <tr style="cursor: pointer;" onclick="selectPlayerForAnalytics('${ps.playerName}')">
           <td><strong>${ps.playerName}</strong></td>
+          <td style="text-align: center;"><span class="badge badge-silver">Aktif</span></td>
           <td style="text-align: center;">${ps.matchesPlayed}</td>
-          <td style="text-align: center; color: #EA580C; font-weight: 800;">${ps.totalKills}</td>
-          <td style="text-align: center; color: #7C3AED; font-weight: 700;">${ps.avgDamage}</td>
+          <td style="text-align: center; color: #E5E5E5; font-weight: 700;">${ps.totalKills}</td>
         </tr>
       `).join('');
     }
@@ -3289,30 +3609,31 @@
 
     tbody.innerHTML = comparisonList.map((p, idx) => {
       const rankNum = idx + 1;
+      const roleCls = p.role === 'Inti'
+        ? 'bg-tag-purple-container text-on-tag-purple-container'
+        : 'bg-dark-surface-container-high text-dark-on-surface-variant';
 
       return `
-        <tr style="cursor: pointer;" onclick="selectPlayerForAnalytics('${p.playerName}')">
-          <td style="text-align: center; font-weight: 800;">${rankNum}</td>
-          <td>
-            <strong>${p.playerName}</strong>
-          </td>
-          <td style="text-align: center;">
-            <span class="access-pill ${p.role === 'Inti' ? 'admin' : 'guest'}" style="font-size:10.5px; padding:2px 8px;">${p.role}</span>
-          </td>
-          <td style="text-align: center;">${p.matchesPlayed}</td>
-          <td style="text-align: center; color: #EA580C; font-weight: 800;">${p.totalKills}</td>
-          <td style="text-align: center; font-weight: 700;">${p.avgKills}</td>
-          <td style="text-align: center; color: #2563EB; font-weight: 700;">${p.totalAssists}</td>
-          <td style="text-align: center;">${p.avgAssists}</td>
-          <td style="text-align: center; color: #7C3AED; font-weight: 700;">${p.totalDamage}</td>
-          <td style="text-align: center; font-weight: 700;">${p.avgDamage}</td>
-          <td style="text-align: center;">
-            <div style="font-size:12px; font-weight:800; color:var(--primary);">${p.teamContribution}%</div>
-            <div class="comp-progress-wrap" title="Kontribusi Tim: ${p.teamContribution}% (Kill: ${p.killContribution}%, Assist: ${p.assistContribution}%, Damage: ${p.damageContribution}%)">
-              <div class="comp-progress-fill" style="width: ${Math.min(p.teamContribution, 100)}%; background: linear-gradient(90deg, var(--primary), #EA580C);"></div>
-            </div>
-            <div style="font-size:9.5px; color:var(--text-muted); margin-top:3px; white-space:nowrap;">
-              K: <strong style="color: #EA580C;">${p.killContribution}%</strong> · A: <strong style="color: #2563EB;">${p.assistContribution}%</strong> · D: <strong style="color: #7C3AED;">${p.damageContribution}%</strong>
+        <tr class="hover:bg-dark-surface-container-high transition duration-state-change cursor-pointer" onclick="selectPlayerForAnalytics('${p.playerName}')">
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${rankNum}</td>
+          <td class="py-2.5 px-3 font-body text-body-md text-dark-on-surface font-medium">${escapeHtml(p.playerName)}</td>
+          <td class="py-2.5 px-3 text-center"><span class="inline-flex items-center px-2 py-0.5 rounded-sm ${roleCls} font-label text-label-sm">${escapeHtml(p.role)}</span></td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums">${p.matchesPlayed}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums font-semibold">${p.totalKills}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${p.avgKills}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums font-semibold">${p.totalAssists}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${p.avgAssists}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface tabular-nums font-semibold">${p.totalDamage}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${p.avgDamage}</td>
+          <td class="py-2.5 px-3 text-center">
+            <div class="inline-flex flex-col items-center gap-1 min-w-[132px]">
+              <div class="flex items-center justify-between w-full gap-2">
+                <span class="px-2 py-0.5 rounded bg-dark-primary/15 text-dark-primary font-mono text-label-sm font-semibold tabular-nums">${p.teamContribution}%</span>
+                <span class="font-mono text-[10px] text-dark-on-surface-variant tabular-nums">K ${p.killContribution}% · A ${p.assistContribution}% · D ${p.damageContribution}%</span>
+              </div>
+              <div class="w-full h-1 rounded-full bg-dark-surface-container-highest overflow-hidden">
+                <div class="h-full rounded-full bg-dark-primary" style="width: ${Math.min(100, Math.max(0, Number(p.teamContribution) || 0))}%"></div>
+              </div>
             </div>
           </td>
         </tr>
@@ -3431,9 +3752,9 @@
     });
 
     chipsEl.innerHTML = `
-      <span class="chart-insight-chip"><span class="chart-insight-dot" style="background:#FF6B2B;"></span>Peak Kill: <strong>Match ${bestKill.matchKe} (${bestKill.kill})</strong></span>
-      <span class="chart-insight-chip"><span class="chart-insight-dot" style="background:#38BDF8;"></span>Avg DMG: <strong>${Math.round(history.reduce((s, r) => s + (r.damage || 0), 0) / history.length)}</strong></span>
-      <span class="chart-insight-chip"><span class="chart-insight-dot" style="background:#A78BFA;"></span>Peak DMG: <strong>Match ${bestDmg.matchKe} (${bestDmg.damage})</strong></span>
+      <span class="chart-insight-chip"><span class="chart-insight-dot" style="background:#DAF1DE;"></span>Peak Kill: Match ${bestKill.matchKe} (${bestKill.kill})</span>
+      <span class="chart-insight-chip"><span class="chart-insight-dot" style="background:#8EB69B;"></span>Avg DMG: ${Math.round(history.reduce((s, r) => s + (r.damage || 0), 0) / history.length)}</span>
+      <span class="chart-insight-chip"><span class="chart-insight-dot" style="background:#235347;"></span>Peak DMG: Match ${bestDmg.matchKe} (${bestDmg.damage})</span>
     `;
 
     if (hintEl) {
@@ -3472,7 +3793,7 @@
     if (history.length === 0) {
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.font = '13px Plus Jakarta Sans, sans-serif';
+      ctx.font = '13px -apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif';
       ctx.fillStyle = '#94A3B8';
       ctx.textAlign = 'center';
       ctx.fillText('Belum ada riwayat match yang dicatat untuk pemain ini.', canvas.width / 2, 130);
@@ -3498,17 +3819,17 @@
       datasets.push({
         label: 'Kill',
         data: kills,
-        borderColor: '#FF6B2B',
-        backgroundColor: createChartAreaGradient(ctx, 'rgba(255, 107, 43, 0.30)', 'rgba(255, 107, 43, 0.01)'),
-        borderWidth: 3,
-        tension: 0.38,
+        borderColor: '#DAF1DE',
+        backgroundColor: createChartAreaGradient(ctx, 'rgba(218, 241, 222, 0.22)', 'rgba(218, 241, 222, 0.00)'),
+        borderWidth: 2,
+        tension: 0,
         fill: true,
-        pointRadius: 5,
-        pointHoverRadius: 9,
-        pointBackgroundColor: '#FF6B2B',
-        pointBorderColor: pointStroke,
-        pointBorderWidth: 2,
-        pointHoverBorderWidth: 3,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHitRadius: 12,
+        pointBackgroundColor: '#DAF1DE',
+        pointBorderColor: '#DAF1DE',
+        pointBorderWidth: 2.5,
         yAxisID: 'y'
       });
     }
@@ -3517,38 +3838,38 @@
       datasets.push({
         label: 'Assist',
         data: assists,
-        borderColor: '#38BDF8',
-        backgroundColor: createChartAreaGradient(ctx, 'rgba(56, 189, 248, 0.25)', 'rgba(56, 189, 248, 0.01)'),
-        borderWidth: 2.5,
-        tension: 0.38,
+        borderColor: '#8EB69B',
+        backgroundColor: createChartAreaGradient(ctx, 'rgba(142, 182, 155, 0.20)', 'rgba(142, 182, 155, 0.00)'),
+        borderWidth: 2,
+        tension: 0,
         fill: true,
-        pointRadius: 4.5,
-        pointHoverRadius: 8.5,
-        pointBackgroundColor: '#38BDF8',
-        pointBorderColor: pointStroke,
-        pointBorderWidth: 2,
-        pointHoverBorderWidth: 3,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHitRadius: 12,
+        pointBackgroundColor: '#8EB69B',
+        pointBorderColor: '#8EB69B',
+        pointBorderWidth: 2.5,
         yAxisID: 'y'
       });
     }
 
     if (metric === 'all' || metric === 'damage') {
-      const dmgColor = isLight ? '#7C3AED' : '#A78BFA';
+      const dmgColor = '#235347';
       datasets.push({
         label: 'Damage',
         data: damages,
         borderColor: dmgColor,
-        backgroundColor: createChartAreaGradient(ctx, isLight ? 'rgba(124, 58, 237, 0.20)' : 'rgba(167, 139, 250, 0.22)', 'rgba(167, 139, 250, 0.01)'),
-        borderWidth: 2.5,
-        borderDash: metric === 'all' ? [5, 3] : [],
-        tension: 0.38,
+        backgroundColor: createChartAreaGradient(ctx, 'rgba(35, 83, 71, 0.28)', 'rgba(35, 83, 71, 0.00)'),
+        borderWidth: 2,
+        borderDash: metric === 'all' ? [4, 3] : [],
+        tension: 0,
         fill: metric === 'damage' || metric === 'all',
-        pointRadius: 4.5,
-        pointHoverRadius: 8.5,
-        pointBackgroundColor: dmgColor,
-        pointBorderColor: pointStroke,
-        pointBorderWidth: 2,
-        pointHoverBorderWidth: 3,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHitRadius: 12,
+        pointBackgroundColor: '#FAFAFA',
+        pointBorderColor: dmgColor,
+        pointBorderWidth: 2.5,
         yAxisID: (metric === 'damage') ? 'y' : 'y1'
       });
     }
@@ -3590,22 +3911,22 @@
                 boxHeight: 8,
                 padding: 16,
                 color: legendColor,
-                font: { family: 'Plus Jakarta Sans', size: 12, weight: '700' }
+                font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text', size: 12, weight: '400' }
               }
             },
             tooltip: {
               padding: 12,
-              backgroundColor: isLight ? 'rgba(15, 23, 42, 0.94)' : 'rgba(6, 14, 23, 0.96)',
-              borderColor: 'rgba(142, 216, 248, 0.38)',
+              backgroundColor: isLight ? '#181A20' : '#171717',
+              borderColor: '#262626',
               borderWidth: 1,
-              cornerRadius: 10,
+              cornerRadius: 6,
               usePointStyle: true,
-              titleColor: '#8ED8F8',
-              bodyColor: '#F8FAFC',
-              footerColor: '#94B8D4',
-              titleFont: { family: 'Plus Jakarta Sans', size: 12.5, weight: '800' },
-              bodyFont: { family: 'Plus Jakarta Sans', size: 12, weight: '600' },
-              footerFont: { family: 'Plus Jakarta Sans', size: 11, weight: '600' },
+              titleColor: '#FAFAFA',
+              bodyColor: '#D4D6DF',
+              footerColor: '#8B90A0',
+              titleFont: { family: '"-apple-system, BlinkMacSystemFont, SF Pro Text", sans-serif', size: 12, weight: '400' },
+              bodyFont: { family: '"SF Mono", ui-monospace, Menlo, monospace', size: 11.5, weight: '400' },
+              footerFont: { family: '"-apple-system, BlinkMacSystemFont, SF Pro Text", sans-serif', size: 11, weight: '400' },
               callbacks: {
                 title: (items) => {
                   if (!items || !items.length) return '';
@@ -3631,13 +3952,13 @@
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: tickColor, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } }
+              ticks: { color: tickColor, font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text', size: 11, weight: '400' } }
             },
             y: {
               beginAtZero: true,
               grid: { color: gridColor, tickLength: 0 },
               border: { display: false, dash: [4, 4] },
-              ticks: { color: tickColor, precision: 0, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } }
+              ticks: { color: tickColor, precision: 0, font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text', size: 11, weight: '400' } }
             },
             ...(metric === 'all' ? {
               y1: {
@@ -3647,7 +3968,7 @@
                 border: { display: false },
                 ticks: {
                   color: tickColor,
-                  font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' },
+                  font: { family: '-apple-system, BlinkMacSystemFont, SF Pro Text', size: 11, weight: '400' },
                   callback: val => val + ' dmg'
                 }
               }
@@ -3675,12 +3996,12 @@
       const efficiency = m.kill > 0 ? (m.damage / m.kill).toFixed(0) + ' DMG/Kill' : '-';
       return `
         <tr data-match-ke="${m.matchKe}">
-          <td><strong>Match ${m.matchKe}</strong></td>
+          <td>Match ${m.matchKe}</td>
           <td>${escapeHtml(m.date)}</td>
-          <td><strong>${escapeHtml(playerName)}</strong></td>
-          <td style="text-align:center; color:#EA580C; font-weight:800;">${m.kill}</td>
-          <td style="text-align:center; color:#2563EB; font-weight:700;">${m.assist}</td>
-          <td style="text-align:center; color:#7C3AED; font-weight:700;">${m.damage}</td>
+          <td>${escapeHtml(playerName)}</td>
+          <td style="text-align:center; color:var(--c-emerald-text);">${m.kill}</td>
+          <td style="text-align:center; color:var(--c-emerald-sub);">${m.assist}</td>
+          <td style="text-align:center; color:var(--c-emerald-sub);">${m.damage}</td>
           <td style="text-align:center; color:var(--text-muted); font-size:12px;">${efficiency}</td>
           <td class="admin-only-btn" style="text-align:center; ${isAdmin ? '' : 'display:none;'}">
             <button type="button" class="btn-action-icon primary"
@@ -4192,17 +4513,11 @@
     const rTeam = document.getElementById('selectRunnerUpTeam').value;
     const t3Team = document.getElementById('selectTop3Team').value;
 
-    // HANYA Juara 1 (Chicken) yang WAJIB! Juara 2 & 3 Opsional (Permintaan #5)
-    if (!cTeam) {
-      showToast('Harap tentukan Juara 1 (Chicken Dinner / WWCD)!', false);
-      return;
-    }
-
-    if (rTeam && rTeam === cTeam) {
+    if (cTeam && rTeam && rTeam === cTeam) {
       showToast('Tim Juara 2 tidak boleh sama dengan Juara 1!', false);
       return;
     }
-    if (t3Team && (t3Team === cTeam || (rTeam && t3Team === rTeam))) {
+    if (t3Team && ((cTeam && t3Team === cTeam) || (rTeam && t3Team === rTeam))) {
       showToast('Tim Juara 3 tidak boleh sama dengan Juara 1 atau 2!', false);
       return;
     }
@@ -4210,7 +4525,7 @@
     const payload = {
       matchKe: matchKe,
       date: matchDate,
-      chickenTeam: cTeam,
+      chickenTeam: cTeam || "",
       runnerUpTeam: rTeam || "",
       top3Team: t3Team || "",
       recordedBy: appState.adminUser ? appState.adminUser.username : 'admin'
@@ -7324,6 +7639,18 @@
     }, { passive: true });
   })();
   window.bootPortalApp = bootPortalApp;
+  window.onDashboardChartTeamChange = onDashboardChartTeamChange;
+  window.switchLoginModalTab = switchLoginModalTab;
+  window.toggleThemeCircular = toggleThemeCircular;
+  window.filterDashboardStandings = filterDashboardStandings;
+  window.filterStandings = filterStandings;
+  window.filterRounds = filterRounds;
+  window.filterRosterTab = filterRosterTab;
+  window.filterNotifView = filterNotifView;
+  window.selectNominal = selectNominal;
+  window.submitDonationPage = submitDonationPage;
+  window.openDonateModal = openDonateCoffeeModal;
+  window.openDonateCoffeeModal = openDonateCoffeeModal;
   function logInitialWebAccess() {
     try {
       const sid = getClientTabSessionId();

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import Script from 'next/script';
 import { PORTAL_BODY_HTML } from '@/lib/portalHtml';
 
 const StaticPortalShell = React.memo(function StaticPortalShell() {
@@ -21,10 +20,5 @@ export default function PortalApp() {
     }
   }, []);
 
-  return (
-    <>
-      <StaticPortalShell />
-      <Script src="/portal-client.js" strategy="afterInteractive" />
-    </>
-  );
+  return <StaticPortalShell />;
 }
